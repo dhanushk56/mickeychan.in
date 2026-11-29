@@ -12,6 +12,7 @@ import "./back-to-top.css";
 import "./page-wipe.css";
 import "./hover.css";
 import "./auth-mark.css";
+import "./ai-check.css";
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { maintenanceStatus } from "@/lib/maintenance";

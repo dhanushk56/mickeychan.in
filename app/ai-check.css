@@ -1,0 +1,65 @@
+/* AI check: the gauge, then the per-answer notes a reviewer reads. */
+
+.ai-check {
+  display: grid;
+  gap: .75rem;
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1.1rem;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-soft);
+}
+
+.ai-check-applicant {
+  justify-items: center;
+  margin-top: 1.5rem;
+  text-align: center;
+}
+
+.ai-check-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+@media (max-width: 640px) {
+  .ai-check-head { flex-direction: column; align-items: flex-start; }
+}
+
+.ai-gauge { display: grid; justify-items: center; gap: .1rem; }
+
+.ai-gauge-value {
+  fill: var(--text);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.ai-gauge-label {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.ai-check-list { display: grid; gap: .5rem; }
+
+.ai-check-list li {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  font-size: .86rem;
+}
+
+.ai-check-score {
+  min-width: 2.6rem;
+  font-size: .8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-check-score-low { color: var(--success); }
+.ai-check-score-mixed { color: var(--warning); }
+.ai-check-score-high { color: var(--danger); }

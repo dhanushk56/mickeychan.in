@@ -21,6 +21,7 @@ import ShortcutSheet from "@/components/ui/ShortcutSheet";
 import { useConfirm, usePrompt } from "@/components/ConfirmDialog";
 import { downloadCsv } from "@/lib/csv";
 import ApplicationTimeline from "@/components/applications/ApplicationTimeline";
+import { AiCheckPanel } from "@/components/applications/AiScore";
 import { APPLICATION_STATUSES } from "@/lib/applications";
 
 const POLL_MS = 5000;
@@ -227,6 +228,8 @@ function ApplicationCard({ entry, busy, onStatus, onDelete, canReview, canDelete
           {expanded ? "Show less" : `Show all ${questions.length} answers`}
         </button>
       )}
+
+      <AiCheckPanel check={entry.aiCheck} />
 
       {entry.reviewNote && (
         <p className="muted text-sm mt-2 whitespace-pre-wrap">"{entry.reviewNote}"</p>

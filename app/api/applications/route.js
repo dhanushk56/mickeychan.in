@@ -14,8 +14,11 @@ import { logActivity } from "@/lib/activity-log";
 import { EMAIL_VERIFICATION_REQUIRED } from "@/lib/features";
 import { blacklistEntry } from "@/lib/blacklist";
 import { CLOSED_ERROR, submissionsClosed } from "@/lib/maintenance";
+import { analyzeSubmission } from "@/lib/ai-check";
 
 export const dynamic = "force-dynamic";
+// The AI check happens inside this request, so the function needs room for it.
+export const maxDuration = 60;
 
 function flattenQuestions(form) {
   const list = [];
@@ -153,6 +156,8 @@ export async function POST(request) {
     return NextResponse.json({ error: attachmentProblem }, { status: 400 });
   }
 
+  const aiCheck = await analyzeSubmission(form, responses);
+
   await saveSubmission(formId, {
     id: crypto.randomUUID(),
     formId,
@@ -163,6 +168,7 @@ export async function POST(request) {
     createdAt: new Date().toISOString(),
     memberUsername: member.username,
     memberName: member.name,
+    aiCheck,
   });
 
   await logActivity({
@@ -173,5 +179,5 @@ export async function POST(request) {
     request,
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, aiCheck });
 }

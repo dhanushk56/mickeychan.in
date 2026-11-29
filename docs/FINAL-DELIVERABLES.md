@@ -106,6 +106,8 @@ Every route below is same-origin guarded for mutations by the middleware unless 
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` (optional): Discord sign-in.
 - `SITE_URL` (optional): canonical origin for links; defaults to the request host.
 - `CRON_SECRET` (required for the snapshot job): bearer token for `/api/cron/snapshot`.
+- `AI_API_KEY` (optional): turns on the AI check on applications. Without it, applications submit exactly as they did before and no score is stored.
+- `AI_BASE_URL`, `AI_MODEL` (optional): point the check at another OpenAI-compatible endpoint or model. Defaults are `https://api.openai.com/v1` and `gpt-4o-mini`.
 
 ## 8. External integration setup
 
