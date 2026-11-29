@@ -129,6 +129,18 @@ function htmlToBlocks(root) {
   return readArea(root).blocks;
 }
 
+// Writing the new HTML through the editing command keeps one undo step for the
+// formatting change. Assigning innerHTML drops the browser's undo history.
+function replaceHtml(area, html) {
+  area.focus();
+  const range = document.createRange();
+  range.selectNodeContents(area);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  if (!document.execCommand("insertHTML", false, html)) area.innerHTML = html;
+}
+
 function changeRuns(blocks, start, end, change) {
   let base = 0;
   return blocks.map((block) => {
@@ -304,7 +316,9 @@ export default function RichTextEditor({
 
     const start = Math.min(marks.start, marks.end);
     const end = Math.max(marks.start, marks.end);
-    area.innerHTML = blocksToHtml(change(blocks, start, end));
+    area.querySelectorAll("[data-rt-mark]").forEach((node) => node.remove());
+    area.normalize();
+    replaceHtml(area, blocksToHtml(change(blocks, start, end)));
     setSelectionByOffset(area, start, end);
     emit();
     return true;
