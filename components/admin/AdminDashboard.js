@@ -567,6 +567,16 @@ export default function AdminDashboard({ currentUser }) {
         router.push("/admin");
         return;
       }
+      // A role that can open the console but not read submissions, forms or
+      // accounts is not an error. Its own panels still work.
+      if (response.status === 403) {
+        if (!mounted.current) return;
+        setData({ applications: [], forms: [], accounts: [], aiCheckStatus: null });
+        setLastSync(new Date());
+        setLive(true);
+        setError("");
+        return;
+      }
       if (!response.ok) throw new Error("Could not load submissions.");
       const next = await response.json();
       if (!mounted.current) return;
@@ -688,6 +698,13 @@ export default function AdminDashboard({ currentUser }) {
 
   const activeTab = tabs.find((item) => item.id === tab);
 
+  // A role without the tab that is open lands on its first panel instead of an
+  // empty page.
+  useEffect(() => {
+    if (tabs.length === 0 || tabs.some((item) => item.id === tab)) return;
+    setTab(tabs[0].id);
+  }, [tabs, tab]);
+
   // New sign-ups are refused when a username or email is already in use, so a
   // clash here means two records were written before that check existed, or one
   // of them comes from data/users.json. Both rows get a badge naming the other.
@@ -768,22 +785,30 @@ export default function AdminDashboard({ currentUser }) {
         keywords: "reload sync poll",
         run: () => refreshAll(),
       },
-      {
-        id: "action-new-form",
-        group: "Actions",
-        label: "Create a new form",
-        hint: "Form builder",
-        keywords: "add build questions",
-        run: () => createForm(),
-      },
-      {
-        id: "action-audit",
-        group: "Actions",
-        label: "Open the audit log",
-        hint: "/audit",
-        keywords: "history activity who changed",
-        run: () => router.push("/audit"),
-      },
+      ...(can("forms.create")
+        ? [
+            {
+              id: "action-new-form",
+              group: "Actions",
+              label: "Create a new form",
+              hint: "Form builder",
+              keywords: "add build questions",
+              run: () => createForm(),
+            },
+          ]
+        : []),
+      ...(can("audit.view")
+        ? [
+            {
+              id: "action-audit",
+              group: "Actions",
+              label: "Open the audit log",
+              hint: "/audit",
+              keywords: "history activity who changed",
+              run: () => router.push("/audit"),
+            },
+          ]
+        : []),
       {
         id: "action-sitemap",
         group: "Actions",
@@ -792,14 +817,18 @@ export default function AdminDashboard({ currentUser }) {
         keywords: "pages links routes",
         run: () => router.push("/sitemap"),
       },
-      {
-        id: "action-builders",
-        group: "Actions",
-        label: "Open the form builder",
-        hint: "/form-builder",
-        keywords: "forms create edit",
-        run: () => router.push("/form-builder"),
-      },
+      ...(can("forms.view")
+        ? [
+            {
+              id: "action-builders",
+              group: "Actions",
+              label: "Open the form builder",
+              hint: "/form-builder",
+              keywords: "forms create edit",
+              run: () => router.push("/form-builder"),
+            },
+          ]
+        : []),
       {
         id: "action-lock",
         group: "Actions",
@@ -865,7 +894,7 @@ export default function AdminDashboard({ currentUser }) {
     }
 
     return entries;
-  }, [tabs, data, router]);
+  }, [can, tabs, data, router]);
 
   const shortcutRows = useMemo(
     () => [
@@ -1097,6 +1126,7 @@ export default function AdminDashboard({ currentUser }) {
   }
 
   async function deleteAllApplications() {
+    if (!can("applications.clear")) return;
     const ok = await askConfirm({
       title: "Delete every application?",
       description: `All ${counts.total} applications will be removed. Every form is cleared, everyone can apply again, and contact messages are kept.`,
@@ -1215,6 +1245,7 @@ export default function AdminDashboard({ currentUser }) {
 
   async function createAccount(event) {
     event.preventDefault();
+    if (!can("accounts.create")) return;
     if (creatingAccount) return;
     setCreatingAccount(true);
     try {
@@ -1275,6 +1306,7 @@ export default function AdminDashboard({ currentUser }) {
   }
 
   async function createForm() {
+    if (!can("forms.create")) return;
     setCreating(true);
     try {
       const response = await fetch("/api/form-builder/forms", { method: "POST" });
@@ -1288,6 +1320,7 @@ export default function AdminDashboard({ currentUser }) {
   }
 
   async function deleteForm(id) {
+    if (!can("forms.delete")) return;
     const ok = await askConfirm({
       title: "Delete this form?",
       description: "Past submissions are kept, but the form itself can't be recovered.",
@@ -1471,15 +1504,17 @@ export default function AdminDashboard({ currentUser }) {
                 >
                   Export CSV
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{ color: "var(--danger)" }}
-                  onClick={deleteAllApplications}
-                  disabled={clearing || counts.total === 0}
-                >
-                  {clearing ? "Deleting…" : "Delete all submissions"}
-                </button>
+                {can("applications.clear") && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ color: "var(--danger)" }}
+                    onClick={deleteAllApplications}
+                    disabled={clearing || counts.total === 0}
+                  >
+                    {clearing ? "Deleting…" : "Delete all submissions"}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1540,6 +1575,7 @@ export default function AdminDashboard({ currentUser }) {
               </div>
             </div>
 
+            {can("accounts.create") && (
             <form onSubmit={createAccount} className="glass-card application-card">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-display font-bold">Create an account</h3>
@@ -1627,6 +1663,7 @@ export default function AdminDashboard({ currentUser }) {
                 </button>
               </div>
             </form>
+            )}
 
             {data.accounts.length === 0 ? (
               <div className="empty-state">
@@ -1677,7 +1714,12 @@ export default function AdminDashboard({ currentUser }) {
 
         {tab === "home" && <HomePanel canEdit={can("home.edit")} />}
 
-        {tab === "announcements" && <AnnouncementsPanel />}
+        {tab === "announcements" && (
+          <AnnouncementsPanel
+            canCreate={can("announcements.create")}
+            canDelete={can("announcements.delete")}
+          />
+        )}
 
         {tab === "stories" && <StoriesPanel canEdit={can("stories.edit")} />}
 
@@ -1715,9 +1757,11 @@ export default function AdminDashboard({ currentUser }) {
               <p className="muted text-sm">
                 Build forms, share the apply link, and review what comes in.
               </p>
-              <button type="button" className="btn btn-primary btn-sm" onClick={createForm} disabled={creating}>
-                {creating ? "Creating…" : "+ New form"}
-              </button>
+              {can("forms.create") && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={createForm} disabled={creating}>
+                  {creating ? "Creating…" : "+ New form"}
+                </button>
+              )}
             </div>
 
             {data.forms.length === 0 ? (
@@ -1727,9 +1771,11 @@ export default function AdminDashboard({ currentUser }) {
                   Create a form to start collecting applications. Add sections, questions, and
                   publish it to the positions page.
                 </p>
-                <button type="button" className="btn btn-primary btn-sm mt-2" onClick={createForm} disabled={creating}>
-                  + Create your first form
-                </button>
+                {can("forms.create") && (
+                  <button type="button" className="btn btn-primary btn-sm mt-2" onClick={createForm} disabled={creating}>
+                    + Create your first form
+                  </button>
+                )}
               </div>
             ) : (
               data.forms.map((form) => (
@@ -1752,15 +1798,19 @@ export default function AdminDashboard({ currentUser }) {
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => copyLink(form.id)}>
                         {copied === form.id ? "Copied!" : "Copy link"}
                       </button>
-                      <Link href={`/form-builder/${form.id}`} className="btn btn-secondary btn-sm">
-                        Edit
-                      </Link>
+                      {can("forms.edit") && (
+                        <Link href={`/form-builder/${form.id}`} className="btn btn-secondary btn-sm">
+                          Edit
+                        </Link>
+                      )}
                       <Link href={`/form-builder/apply/${form.id}`} className="btn btn-ghost">
                         View
                       </Link>
-                      <button type="button" className="btn btn-ghost" style={{ color: "var(--danger)" }} onClick={() => deleteForm(form.id)}>
-                        Delete
-                      </button>
+                      {can("forms.delete") && (
+                        <button type="button" className="btn btn-ghost" style={{ color: "var(--danger)" }} onClick={() => deleteForm(form.id)}>
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>

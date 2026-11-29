@@ -64,7 +64,7 @@ function hoursLabel(hours) {
   return `${hours}h`;
 }
 
-export default function AnnouncementsPanel() {
+export default function AnnouncementsPanel({ canCreate = false, canDelete = false }) {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -108,7 +108,7 @@ export default function AnnouncementsPanel() {
 
   async function post(event) {
     event.preventDefault();
-    if (posting) return;
+    if (!canCreate || posting) return;
     setPosting(true);
     setError("");
     try {
@@ -143,6 +143,7 @@ export default function AnnouncementsPanel() {
   }
 
   async function remove(announcement) {
+    if (!canDelete) return;
     const ok = await askConfirm({
       title: "Delete this announcement?",
       description: `"${announcement.title}" disappears from the site immediately.`,
@@ -187,6 +188,7 @@ export default function AnnouncementsPanel() {
   }
 
   async function saveSchedule(announcement) {
+    if (!canCreate) return;
     const schedule = scheduleOf(announcement);
     setBusySchedule(announcement.id);
     setError("");
@@ -242,6 +244,13 @@ export default function AnnouncementsPanel() {
       {error && <p className="badge badge-denied">{error}</p>}
       {toast.view}
 
+      {!canCreate && (
+        <p className="faint text-sm">
+          Your role can read announcements but not post or reschedule them.
+        </p>
+      )}
+
+      {canCreate && (
       <form onSubmit={post} className="glass-card application-card grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display font-bold">Post an announcement</h3>
@@ -400,6 +409,7 @@ export default function AnnouncementsPanel() {
           </button>
         </div>
       </form>
+      )}
 
       {loading && list.length === 0 ? (
         <div className="glass-card p-8 muted">Loading announcements…</div>
@@ -452,18 +462,21 @@ export default function AnnouncementsPanel() {
                         : " · no time limit set"}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  style={{ color: "var(--danger)" }}
-                  disabled={busyId === announcement.id}
-                  onClick={() => remove(announcement)}
-                >
-                  Delete
-                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ color: "var(--danger)" }}
+                    disabled={busyId === announcement.id}
+                    onClick={() => remove(announcement)}
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
               {preview && <p className="muted text-sm mt-3">{preview}</p>}
 
+              {canCreate && (
               <div className="flex flex-wrap items-end gap-2 mt-3 pt-3" style={{ borderTop: "1px solid var(--glass-edge)" }}>
                 <label className="field" style={{ minWidth: "13rem" }}>
                   <span className="field-label">Goes live</span>
@@ -496,6 +509,7 @@ export default function AnnouncementsPanel() {
                   {busySchedule === announcement.id ? "Saving…" : "Save schedule"}
                 </button>
               </div>
+              )}
             </article>
           );
         })

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useConfirm } from "@/components/ConfirmDialog";
 
 async function call(url, options) {
@@ -426,6 +427,7 @@ function RoleEditor({
 }
 
 export function RolesPanel({ canManage, canManageAdmins }) {
+  const router = useRouter();
   const [roles, setRoles] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [admins, setAdmins] = useState([]);
@@ -491,6 +493,8 @@ export function RolesPanel({ canManage, canManageAdmins }) {
       setDraft({ name: "", description: "", permissions: [] });
       setNotice(`Created the ${draft.name} role. It sits at the bottom until you move it.`);
       setError("");
+      // The acting admin's own role may be one of the ones just changed.
+      router.refresh();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -528,6 +532,7 @@ export function RolesPanel({ canManage, canManageAdmins }) {
       setRoles(Array.isArray(data.roles) ? data.roles : list);
       setNotice("Saved the role hierarchy.");
       setError("");
+      router.refresh();
     } catch (err) {
       setError(err.message);
       load();
@@ -702,8 +707,16 @@ export function RolesPanel({ canManage, canManageAdmins }) {
           onDragOver={setDropId}
           onDrop={dropOn}
           onMove={move}
-          onSaved={setRoles}
-          onDeleted={setRoles}
+          onSaved={(list) => {
+            setRoles(list);
+            // Re-read the session's role so a permission just removed here
+            // takes effect without signing out.
+            router.refresh();
+          }}
+          onDeleted={(list) => {
+            setRoles(list);
+            router.refresh();
+          }}
           onError={setError}
           onNotice={setNotice}
         />
