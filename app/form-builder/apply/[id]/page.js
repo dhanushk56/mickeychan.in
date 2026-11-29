@@ -8,6 +8,7 @@ import { can, resolveAdmin } from "@/lib/roles";
 import {
   STATUS_TEXT,
   applicationGate,
+  applicationScreen,
   jobDeadline,
   jobIsOpen,
   listSubmissions,
@@ -46,8 +47,9 @@ function Card({ kicker, title, children }) {
   );
 }
 
-export default async function ApplyPage({ params }) {
+export default async function ApplyPage({ params, searchParams }) {
   const { id } = await params;
+  const { reapply } = await searchParams;
 
   const form = await kvGet(`formbuilder:form:${id}`, null);
 
@@ -140,14 +142,28 @@ export default async function ApplyPage({ params }) {
   const submissions = await listSubmissions(id);
   const gate = applicationGate(form, memberSubmission(submissions, member.username));
 
-  if (gate.submission && gate.status !== "denied") {
+  if (applicationScreen(gate, Boolean(reapply)) === "status") {
     const meta = statusMeta(gate.status);
+    const canStartAgain =
+      gate.canApply && (gate.status === "denied" || gate.status === "withdrawn");
     return (
       <Card kicker={form.title} title={meta.title}>
         <span className={`badge ${meta.badge} self-start`}>{meta.label}</span>
         <p className="muted text-sm leading-relaxed whitespace-pre-wrap">
           {gate.submission.reviewNote || STATUS_TEXT[gate.status]}
         </p>
+        {canStartAgain ? (
+          <Link
+            href={`/form-builder/apply/${id}?reapply=1`}
+            className="btn btn-secondary btn-sm mt-2 self-start"
+          >
+            Apply again
+          </Link>
+        ) : gate.availableAt ? (
+          <p className="faint text-xs">
+            You can apply again after <LocalTime iso={gate.availableAt} />.
+          </p>
+        ) : null}
         <ApplicantAiCheck check={gate.submission.aiCheck} size={170} />
         <ApplicationTimeline submission={gate.submission} />
         <p className="faint text-xs">

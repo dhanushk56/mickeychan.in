@@ -145,13 +145,15 @@ export default async function PositionsPage() {
                 : !verified
                   ? `/verify?next=${encodeURIComponent(applyHref)}`
                   : applyHref;
+              // Anyone who has applied once sees their status here, including a
+              // rejection, so the button never drops them into a blank form.
               const label = !member
                 ? "Log in to apply"
                 : !verified
                   ? "Verify email to apply"
-                  : gate.canApply
-                    ? "Apply now"
-                    : "View status";
+                  : gate.submission
+                    ? "View status"
+                    : "Apply now";
 
               return (
                 <article
