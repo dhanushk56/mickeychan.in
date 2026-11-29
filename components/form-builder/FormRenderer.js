@@ -7,9 +7,11 @@ import {
   questionHint,
   questionIsVisible,
   questionRules,
+  sectionIsVisible,
   typeMeta,
   validateSection,
   visibleQuestions,
+  visibleSections,
 } from "@/lib/form-builder/schema";
 import RichText from "@/components/RichText";
 
@@ -539,10 +541,13 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
   const [errors, setErrors] = useState({});
   const [previewNotice, setPreviewNotice] = useState("");
 
-  const sections = form.sections || [];
-  const section = sections[sectionIndex];
-  const isLastSection = sectionIndex === sections.length - 1;
-  const allQuestions = sections.flatMap((entry) => entry.questions || []);
+  const allSections = form.sections || [];
+  const allQuestions = allSections.flatMap((entry) => entry.questions || []);
+  // A section with an unmet condition is skipped entirely, step count included.
+  const sections = visibleSections(allSections, responses, allQuestions);
+  const activeIndex = Math.min(sectionIndex, Math.max(sections.length - 1, 0));
+  const section = sections[activeIndex];
+  const isLastSection = activeIndex === sections.length - 1;
 
   function updateResponse(id, value) {
     setResponses((previous) => ({ ...previous, [id]: value }));
@@ -562,12 +567,19 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
       return;
     }
     setErrors({});
-    setSectionIndex((index) => Math.min(index + 1, sections.length - 1));
+    // Look ahead in the full list, because the answer just given can hide or
+    // reveal the section this step would have landed on.
+    const from = allSections.findIndex((entry) => entry.id === section.id);
+    for (let i = from + 1; i < allSections.length; i += 1) {
+      if (!sectionIsVisible(allSections[i], responses, allQuestions)) continue;
+      setSectionIndex(sections.findIndex((entry) => entry.id === allSections[i].id));
+      return;
+    }
   }
 
   function goBack() {
     setErrors({});
-    setSectionIndex((index) => Math.max(index - 1, 0));
+    setSectionIndex(Math.max(activeIndex - 1, 0));
   }
 
   function handleSubmit() {
@@ -613,13 +625,13 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
             <div
               className="h-1 rounded-full transition-all"
               style={{
-                width: `${((sectionIndex + 1) / sections.length) * 100}%`,
+                width: `${((activeIndex + 1) / sections.length) * 100}%`,
                 background: "linear-gradient(90deg, var(--primary), var(--accent))",
               }}
             />
           </div>
           <p className="faint text-xs whitespace-nowrap">
-            {sectionIndex + 1} / {sections.length}
+            {activeIndex + 1} / {sections.length}
             {section.title ? ` · ${section.title}` : ""}
           </p>
         </div>

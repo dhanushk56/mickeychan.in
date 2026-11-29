@@ -76,6 +76,86 @@ function earlierQuestions(form, questionId) {
   return list;
 }
 
+// A section can only wait on a question from a section before it, so the
+// condition cannot point at itself or at something that comes later.
+function questionsBeforeSection(form, sectionId) {
+  const list = [];
+  for (const section of form.sections) {
+    if (section.id === sectionId) return list;
+    list.push(...section.questions);
+  }
+  return list;
+}
+
+function SectionGate({ form, section, onChange }) {
+  const earlier = questionsBeforeSection(form, section.id);
+  if (earlier.length === 0) return null;
+
+  const logic = questionLogic(section);
+  const parent = logic ? earlier.find((entry) => entry.id === logic.questionId) : null;
+  const options = (parent?.options || []).filter((option) => option.label);
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="field" style={{ minWidth: "14rem" }}>
+          <span className="field-label">Show this section when</span>
+          <select
+            className="select"
+            value={logic?.questionId || ""}
+            onChange={(event) =>
+              onChange(
+                event.target.value
+                  ? { questionId: event.target.value, operator: "is", value: "" }
+                  : null
+              )
+            }
+          >
+            <option value="">Always</option>
+            {earlier.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.title || "Untitled question"}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {logic && (
+          <label className="field" style={{ minWidth: "10rem" }}>
+            <span className="field-label">Answer</span>
+            {options.length > 0 ? (
+              <select
+                className="select"
+                value={logic.value}
+                onChange={(event) => onChange({ ...logic, value: event.target.value })}
+              >
+                <option value="">Choose…</option>
+                {options.map((option) => (
+                  <option key={option.id} value={option.label}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                className="input"
+                value={logic.value}
+                placeholder="Answer text"
+                onChange={(event) => onChange({ ...logic, value: event.target.value })}
+              />
+            )}
+          </label>
+        )}
+      </div>
+      {logic && (
+        <p className="faint text-xs">
+          Any other answer skips the section, and its answers are not saved.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function FormBuilder({ initialForm, publicUrl, currentUser, formId }) {
   const [form, setForm] = useState({ ...initialForm, published: initialForm.published !== false });
   const [tab, setTab] = useState("edit");
@@ -570,6 +650,12 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                     </button>
                   </div>
                 </div>
+
+                <SectionGate
+                  form={form}
+                  section={section}
+                  onChange={(logic) => updateSection(section.id, { logic })}
+                />
 
                 <div className="grid gap-3">
                   {section.questions.map((question, qIndex) => {
