@@ -36,6 +36,13 @@ const BLOCK_TAGS = new Set([
 const SIZE_PREFIX = "rt-size-";
 const FONT_PREFIX = "rt-font-";
 
+const FORMAT_COMMANDS = {
+  b: "bold",
+  i: "italic",
+  u: "underline",
+  s: "strikeThrough",
+};
+
 function formatOf(element) {
   const format = {};
   try {
@@ -55,9 +62,12 @@ function formatOf(element) {
   return format;
 }
 
-function htmlToBlocks(root) {
+function readArea(root) {
   const blocks = [];
+  const marks = {};
   let current = [];
+  let blockStart = 0;
+  let blockLength = 0;
 
   const pushRun = (run) => {
     if (!run.text) return;
@@ -73,14 +83,17 @@ function htmlToBlocks(root) {
       (last.link || "") === (run.link || "");
     if (same) {
       last.text += run.text;
-      return;
+    } else {
+      current.push(run);
     }
-    current.push(run);
+    blockLength += run.text.length;
   };
 
   const flush = () => {
     blocks.push({ runs: current });
     current = [];
+    blockStart += blockLength + 1;
+    blockLength = 0;
   };
 
   const walk = (node, format) => {
@@ -90,6 +103,7 @@ function htmlToBlocks(root) {
       return;
     }
     if (node.nodeType !== 1) return;
+    if (node.dataset?.rtMark) marks[node.dataset.rtMark] = blockStart + blockLength;
     if (node.tagName === "BR") {
       flush();
       return;
@@ -108,7 +122,106 @@ function htmlToBlocks(root) {
 
   walk(root, {});
   if (current.length > 0) flush();
-  return blocks;
+  return { blocks, marks };
+}
+
+function htmlToBlocks(root) {
+  return readArea(root).blocks;
+}
+
+function changeRuns(blocks, start, end, change) {
+  let base = 0;
+  return blocks.map((block) => {
+    const runs = [];
+    let cursor = base;
+    for (const run of block.runs) {
+      const from = Math.max(cursor, start);
+      const to = Math.min(cursor + run.text.length, end);
+      if (from < to) {
+        if (from > cursor) runs.push({ ...run, text: run.text.slice(0, from - cursor) });
+        runs.push(change({ ...run, text: run.text.slice(from - cursor, to - cursor) }));
+        if (to < cursor + run.text.length) runs.push({ ...run, text: run.text.slice(to - cursor) });
+      } else {
+        runs.push(run);
+      }
+      cursor += run.text.length;
+    }
+    base = cursor + 1;
+    return { runs };
+  });
+}
+
+function selectionMatches(blocks, start, end, matches) {
+  let base = 0;
+  let sawText = false;
+  let all = true;
+  for (const block of blocks) {
+    let cursor = base;
+    for (const run of block.runs) {
+      const from = Math.max(cursor, start);
+      const to = Math.min(cursor + run.text.length, end);
+      if (from < to) {
+        const text = run.text.slice(from - cursor, to - cursor);
+        if (text.trim()) {
+          sawText = true;
+          if (!matches(run)) all = false;
+        }
+      }
+      cursor += run.text.length;
+    }
+    base = cursor + 1;
+  }
+  return sawText && all;
+}
+
+function locatePoint(block, offset) {
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let remaining = Math.max(0, offset);
+  let last = null;
+  let node = walker.nextNode();
+  while (node) {
+    if (remaining <= node.nodeValue.length) return { node, offset: remaining };
+    remaining -= node.nodeValue.length;
+    last = node;
+    node = walker.nextNode();
+  }
+  if (last) return { node: last, offset: last.nodeValue.length };
+  return { node: block, offset: 0 };
+}
+
+function setSelectionByOffset(area, start, end) {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const blockNodes = Array.from(area.childNodes).filter(
+    (node) => node.nodeType === 1 && BLOCK_TAGS.has(node.tagName)
+  );
+  const blocks = blockNodes.length ? blockNodes : [area];
+  const total = blocks.reduce((sum, block) => sum + block.textContent.length + 1, 0) - 1;
+  const from = Math.max(0, Math.min(start, total));
+  const to = Math.max(from, Math.min(end, total));
+  const range = document.createRange();
+  let base = 0;
+  let started = false;
+  let ended = false;
+  for (const block of blocks) {
+    const length = block.textContent.length;
+    if (!started && from <= base + length) {
+      const point = locatePoint(block, from - base);
+      range.setStart(point.node, point.offset);
+      started = true;
+    }
+    if (!ended && to <= base + length) {
+      const point = locatePoint(block, to - base);
+      range.setEnd(point.node, point.offset);
+      ended = true;
+    }
+    base += length + 1;
+    if (started && ended) break;
+  }
+  if (!started || !ended) return;
+  selection.removeAllRanges();
+  selection.addRange(range);
+  area.focus();
 }
 
 export default function RichTextEditor({
@@ -163,38 +276,106 @@ export default function RichTextEditor({
     onChange?.(blocks);
   }
 
-  function command(name) {
+  function updateSelection(change) {
     const area = areaRef.current;
-    if (!area) return;
+    if (!area) return false;
     area.focus();
-    document.execCommand(name, false, null);
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) return false;
+    const range = selection.getRangeAt(0);
+    if (range.collapsed || !area.contains(range.commonAncestorContainer)) return false;
+
+    const startRange = range.cloneRange();
+    startRange.collapse(true);
+    const endRange = range.cloneRange();
+    endRange.collapse(false);
+    const startMark = document.createElement("span");
+    startMark.dataset.rtMark = "start";
+    const endMark = document.createElement("span");
+    endMark.dataset.rtMark = "end";
+    endRange.insertNode(endMark);
+    startRange.insertNode(startMark);
+
+    const { blocks, marks } = readArea(area);
+    if (!Number.isFinite(marks.start) || !Number.isFinite(marks.end)) {
+      area.querySelectorAll("[data-rt-mark]").forEach((node) => node.remove());
+      return false;
+    }
+
+    const start = Math.min(marks.start, marks.end);
+    const end = Math.max(marks.start, marks.end);
+    area.innerHTML = blocksToHtml(change(blocks, start, end));
+    setSelectionByOffset(area, start, end);
     emit();
+    return true;
   }
 
-  function wrap(prefix, id) {
+  function toggleFlag(key) {
     const area = areaRef.current;
     if (!area) return;
     area.focus();
     const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-    const range = selection.getRangeAt(0);
-    if (range.collapsed || !area.contains(range.commonAncestorContainer)) return;
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    if (!range || !area.contains(range.commonAncestorContainer)) return;
 
-    const span = document.createElement("span");
-    span.className = `${prefix}${id}`;
-    span.appendChild(range.extractContents());
-    span.querySelectorAll?.("[class]").forEach((node) => {
-      for (const name of Array.from(node.classList)) {
-        if (name.startsWith(prefix)) node.classList.remove(name);
-      }
+    if (range.collapsed) {
+      const element =
+        range.startContainer.nodeType === 1
+          ? range.startContainer
+          : range.startContainer.parentElement;
+      const format = element ? formatOf(element) : {};
+      if (!format[key]) document.execCommand(FORMAT_COMMANDS[key], false, null);
+      return;
+    }
+
+    updateSelection((blocks, start, end) => {
+      const remove = selectionMatches(blocks, start, end, (run) => Boolean(run[key]));
+      return changeRuns(blocks, start, end, (run) => {
+        const next = { ...run };
+        if (remove) delete next[key];
+        else next[key] = true;
+        return next;
+      });
     });
+  }
 
-    range.insertNode(span);
-    selection.removeAllRanges();
-    const after = document.createRange();
-    after.selectNodeContents(span);
-    selection.addRange(after);
-    emit();
+  function applyStyle(key, fallback, value) {
+    updateSelection((blocks, start, end) => {
+      const remove = selectionMatches(
+        blocks,
+        start,
+        end,
+        (run) => (run[key] || fallback) === value
+      );
+      return changeRuns(blocks, start, end, (run) => {
+        const next = { ...run };
+        if (remove || value === fallback) delete next[key];
+        else next[key] = value;
+        return next;
+      });
+    });
+  }
+
+  function handleKeyDown(event) {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (event.shiftKey) {
+      if (key === "x") {
+        event.preventDefault();
+        toggleFlag("s");
+      }
+      return;
+    }
+    if (key === "b" || key === "i" || key === "u") {
+      event.preventDefault();
+      toggleFlag(key);
+      return;
+    }
+    if (key === "k") {
+      event.preventDefault();
+      linkShortcut();
+    }
   }
 
   function caretOffset(area) {
@@ -293,35 +474,46 @@ export default function RichTextEditor({
     setLinkSelection("");
   }
 
-  function applyLink(event) {
-    event?.preventDefault();
-    event?.stopPropagation();
+  function insertLink(href, target) {
     const area = areaRef.current;
-    const href = safeLinkHref(linkValue);
     if (!area || !href) return;
-
     area.focus();
     const selection = window.getSelection();
-    const saved = savedRange.current;
-    const range = saved && area.contains(saved.commonAncestorContainer) ? saved : null;
+    const range = target && area.contains(target.commonAncestorContainer) ? target : null;
+    const point = range
+      ? range.commonAncestorContainer.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement
+      : null;
+    const existing = point?.closest("a");
 
-    const anchor = document.createElement("a");
-    anchor.setAttribute("href", href);
+    let anchor;
+    if (existing && area.contains(existing)) {
+      anchor = existing;
+      anchor.setAttribute("href", href);
+    } else {
+      anchor = document.createElement("a");
+      anchor.setAttribute("href", href);
+      if (range && !range.collapsed) {
+        anchor.appendChild(range.extractContents());
+        range.insertNode(anchor);
+      } else {
+        anchor.textContent = href;
+        if (range) {
+          range.collapse(false);
+          range.insertNode(anchor);
+        } else {
+          area.appendChild(anchor);
+        }
+      }
+    }
+
     if (/^https?:/i.test(href)) {
       anchor.setAttribute("target", "_blank");
       anchor.setAttribute("rel", "noopener noreferrer");
-    }
-    if (range && !range.collapsed) {
-      anchor.appendChild(range.extractContents());
-      range.insertNode(anchor);
     } else {
-      anchor.textContent = href;
-      if (range) {
-        range.collapse(false);
-        range.insertNode(anchor);
-      } else {
-        area.appendChild(anchor);
-      }
+      anchor.removeAttribute("target");
+      anchor.removeAttribute("rel");
     }
 
     const after = document.createRange();
@@ -330,7 +522,41 @@ export default function RichTextEditor({
     selection?.removeAllRanges();
     selection?.addRange(after);
     emit();
+  }
+
+  function applyLink(event) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    const href = safeLinkHref(linkValue);
+    const area = areaRef.current;
+    if (!area || !href) return;
+    const saved = savedRange.current;
+    const range = saved && area.contains(saved.commonAncestorContainer) ? saved : null;
+    insertLink(href, range);
     closeLinkDialog();
+  }
+
+  function linkShortcut() {
+    const area = areaRef.current;
+    if (!area) return;
+    area.focus();
+    const selection = window.getSelection();
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    if (!range || range.collapsed || !area.contains(range.commonAncestorContainer)) {
+      openLinkDialog();
+      return;
+    }
+    const text = range.toString().trim();
+    if (!/^(https?:\/\/|mailto:)/i.test(text)) {
+      openLinkDialog();
+      return;
+    }
+    const href = safeLinkHref(text);
+    if (!href) {
+      openLinkDialog();
+      return;
+    }
+    insertLink(href, range.cloneRange());
   }
 
   function removeLink() {
@@ -385,7 +611,7 @@ export default function RichTextEditor({
           title="Bold (Ctrl/Cmd+B)"
           aria-label="Bold"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => command("bold")}
+          onClick={() => toggleFlag("b")}
         >
           <span style={{ fontWeight: 700 }}>B</span>
         </button>
@@ -395,7 +621,7 @@ export default function RichTextEditor({
           title="Italic (Ctrl/Cmd+I)"
           aria-label="Italic"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => command("italic")}
+          onClick={() => toggleFlag("i")}
         >
           <span style={{ fontStyle: "italic" }}>I</span>
         </button>
@@ -405,17 +631,17 @@ export default function RichTextEditor({
           title="Underline (Ctrl/Cmd+U)"
           aria-label="Underline"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => command("underline")}
+          onClick={() => toggleFlag("u")}
         >
           <span style={{ textDecoration: "underline" }}>U</span>
         </button>
         <button
           type="button"
           className="rte-btn"
-          title="Strikethrough"
+          title="Strikethrough (Ctrl/Cmd+Shift+X)"
           aria-label="Strikethrough"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => command("strikeThrough")}
+          onClick={() => toggleFlag("s")}
         >
           <span style={{ textDecoration: "line-through" }}>S</span>
         </button>
@@ -423,7 +649,7 @@ export default function RichTextEditor({
         <button
           type="button"
           className="rte-btn"
-          title="Add a link"
+          title="Add a link (Ctrl/Cmd+K)"
           aria-label="Add a link"
           onMouseDown={(event) => event.preventDefault()}
           onClick={openLinkDialog}
@@ -438,7 +664,7 @@ export default function RichTextEditor({
           aria-label="Text size"
           value=""
           onChange={(event) => {
-            if (event.target.value) wrap(SIZE_PREFIX, event.target.value);
+            if (event.target.value) applyStyle("size", "md", event.target.value);
           }}
         >
           <option value="">Size</option>
@@ -454,7 +680,7 @@ export default function RichTextEditor({
           aria-label="Font"
           value=""
           onChange={(event) => {
-            if (event.target.value) wrap(FONT_PREFIX, event.target.value);
+            if (event.target.value) applyStyle("font", "body", event.target.value);
           }}
         >
           <option value="">Font</option>
@@ -477,6 +703,7 @@ export default function RichTextEditor({
         data-placeholder={placeholder}
         style={{ minHeight }}
         onInput={emit}
+        onKeyDown={handleKeyDown}
         onKeyUp={handleKeyUp}
         onBlur={handleBlur}
         onPaste={handlePaste}
