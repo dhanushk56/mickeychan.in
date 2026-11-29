@@ -43,6 +43,8 @@ const FORMAT_COMMANDS = {
   s: "strikeThrough",
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function formatOf(element) {
   const format = {};
   try {
@@ -561,11 +563,8 @@ export default function RichTextEditor({
       return;
     }
     const text = range.toString().trim();
-    if (!/^(https?:\/\/|mailto:)/i.test(text)) {
-      openLinkDialog();
-      return;
-    }
-    const href = safeLinkHref(text);
+    let href = /^(https?:\/\/|mailto:)/i.test(text) ? safeLinkHref(text) : "";
+    if (!href && EMAIL_PATTERN.test(text)) href = safeLinkHref(`mailto:${text}`);
     if (!href) {
       openLinkDialog();
       return;
