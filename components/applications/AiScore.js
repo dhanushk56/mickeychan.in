@@ -1,6 +1,7 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
+import useBodyScrollLock from "@/lib/useBodyScrollLock";
 
 // Three bands, each with its own gradient, so the colour of the arc moves with
 // the score instead of painting a low score in red because the gradient ends there.
@@ -18,6 +19,12 @@ export function scoreTier(score) {
   if (value < 70) return "mixed";
   return "high";
 }
+
+const TIER_WORDS = {
+  low: "Reads hand-written",
+  mixed: "Mixed signals",
+  high: "Reads machine-written",
+};
 
 export function AiScoreGauge({ score, label = "AI likelihood", size = 180 }) {
   const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
@@ -82,64 +89,127 @@ export function ApplicantAiCheck({ check, size = 180 }) {
   );
 }
 
-export function AiCheckPanel({ check, error, enabled = true, busy = false, onRetry }) {
+// A reviewer sees the number and the headline; the full report opens on demand.
+export function AiCheckPanel({ check, error, enabled = true, onOpen }) {
   if (!check || typeof check.score !== "number") {
     const message = !enabled
-      ? "AI check is off. Add OPENROUTER_API_KEY to this deployment, redeploy, then run it again."
+      ? "AI check is off. Add OPENROUTER_API_KEY to this deployment, then redeploy."
       : error || "No AI check is stored for this application yet.";
     return (
       <section className="ai-check">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm muted min-w-0 break-words">{message}</p>
-          {enabled && onRetry && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={busy}
-              onClick={onRetry}
-            >
-              {busy ? "Checking…" : "Run AI check"}
-            </button>
-          )}
-        </div>
+        <p className="text-sm muted min-w-0 break-words">{message}</p>
       </section>
     );
   }
-  const answers = Array.isArray(check.answers) ? check.answers : [];
 
+  const tier = scoreTier(check.score);
   return (
     <section className="ai-check">
       <div className="ai-check-head">
-        <AiScoreGauge score={check.score} size={132} />
+        <AiScoreGauge score={check.score} size={104} />
         <div className="grid gap-1 min-w-0">
           <p className="field-label">AI check</p>
-          {check.summary ? (
-            <p className="text-sm leading-relaxed">{check.summary}</p>
-          ) : (
-            <p className="text-sm muted">No overall note came back.</p>
-          )}
+          <p className="text-sm leading-relaxed line-clamp-3">
+            {check.summary || APPLICANT_NOTES[tier]}
+          </p>
         </div>
       </div>
 
-      {answers.length > 0 && (
-        <ul className="ai-check-list">
-          {answers.map((answer) => (
-            <li key={answer.id}>
-              <span className={`ai-check-score ai-check-score-${scoreTier(answer.score)}`}>
-                {answer.score}%
-              </span>
-              <span className="min-w-0">
-                <span className="faint">{answer.title}</span>
-                {answer.note ? <span> {answer.note}</span> : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <p className="faint text-xs">
-        Scored by {check.model || "a language model"}. An estimate, not proof.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="faint text-xs">
+          {TIER_WORDS[tier]}. Scored by {check.model || "a language model"}.
+        </p>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpen(check)}>
+          AI report
+        </button>
+      </div>
     </section>
+  );
+}
+
+export function AiReportDialog({ check, title, onClose }) {
+  useBodyScrollLock();
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  if (!check || typeof check.score !== "number") return null;
+  const answers = Array.isArray(check.answers) ? check.answers : [];
+  const tier = scoreTier(check.score);
+
+  return (
+    <div
+      className="fixed inset-0 flex items-center justify-center p-4"
+      // Above the nav bar, the back to top button and the footer art, all of which
+      // are painted after the page content.
+      style={{ zIndex: 200 }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-report-title"
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        className="absolute inset-0 w-full h-full"
+        style={{ background: "rgba(9, 6, 18, 0.55)", backdropFilter: "blur(12px)", cursor: "default" }}
+        onClick={onClose}
+      />
+      <div
+        className="glass-card relative w-full animate-rise flex flex-col"
+        style={{ maxWidth: "36rem", maxHeight: "86vh" }}
+      >
+        <div className="flex items-start justify-between gap-3 p-6 pb-2">
+          <div className="min-w-0">
+            <p className="kicker">AI report</p>
+            <h2 id="ai-report-title" className="font-display text-xl font-bold mt-1">
+              {title || "Application"}
+            </h2>
+          </div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} autoFocus>
+            Close
+          </button>
+        </div>
+
+        <div className="overflow-y-auto px-6 pb-6 grid gap-4">
+          <div className="ai-check">
+            <div className="justify-self-center">
+              <AiScoreGauge score={check.score} size={168} />
+            </div>
+            <p className="text-sm font-semibold text-center">{TIER_WORDS[tier]}</p>
+            {check.summary && <p className="text-sm leading-relaxed">{check.summary}</p>}
+          </div>
+
+          {answers.length > 0 && (
+            <div className="grid gap-2">
+              <p className="field-label">Answer by answer</p>
+              <ul className="ai-report-list">
+                {answers.map((answer) => (
+                  <li key={answer.id}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold min-w-0">{answer.title}</span>
+                      <span className={`ai-check-score ai-check-score-${scoreTier(answer.score)}`}>
+                        {answer.score}%
+                      </span>
+                    </div>
+                    {answer.note && (
+                      <p className="faint text-xs leading-relaxed mt-1">{answer.note}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="faint text-xs">
+            Scored by {check.model || "a language model"}. An estimate, not proof.
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

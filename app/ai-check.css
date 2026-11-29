@@ -37,6 +37,7 @@
 }
 
 .ai-gauge-label {
+  white-space: nowrap;
   font-size: .68rem;
   font-weight: 800;
   letter-spacing: .12em;
@@ -58,6 +59,15 @@
   font-size: .8rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.ai-report-list { display: grid; gap: .6rem; }
+
+.ai-report-list li {
+  padding: .65rem .8rem;
+  border-radius: .9rem;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-soft);
 }
 
 .ai-check-score-low { color: var(--success); }

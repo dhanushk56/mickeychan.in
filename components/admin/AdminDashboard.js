@@ -21,7 +21,7 @@ import ShortcutSheet from "@/components/ui/ShortcutSheet";
 import { useConfirm, usePrompt } from "@/components/ConfirmDialog";
 import { downloadCsv } from "@/lib/csv";
 import ApplicationTimeline from "@/components/applications/ApplicationTimeline";
-import { AiCheckPanel } from "@/components/applications/AiScore";
+import { AiCheckPanel, AiReportDialog } from "@/components/applications/AiScore";
 import { APPLICATION_STATUSES } from "@/lib/applications";
 
 const POLL_MS = 5000;
@@ -154,8 +154,7 @@ function ApplicationCard({
   canReview,
   canDelete,
   aiCheckStatus,
-  aiChecking,
-  onAiCheck,
+  onOpenReport,
 }) {
   const [expanded, setExpanded] = useState(false);
   const questions = entry.questions || [];
@@ -219,6 +218,13 @@ function ApplicationCard({
         </div>
       </div>
 
+      <AiCheckPanel
+        check={entry.aiCheck}
+        error={entry.aiCheckError}
+        enabled={aiCheckStatus?.enabled !== false}
+        onOpen={() => onOpenReport(entry)}
+      />
+
       <div className="application-grid mt-4">
         {shown.map((question) => (
           <div key={question.id} className="contents">
@@ -239,13 +245,6 @@ function ApplicationCard({
         </button>
       )}
 
-      <AiCheckPanel
-        check={entry.aiCheck}
-        error={entry.aiCheckError}
-        enabled={aiCheckStatus?.enabled !== false}
-        busy={aiChecking}
-        onRetry={() => onAiCheck(entry)}
-      />
 
       {entry.reviewNote && (
         <p className="muted text-sm mt-2 whitespace-pre-wrap">"{entry.reviewNote}"</p>
@@ -527,7 +526,7 @@ export default function AdminDashboard({ currentUser }) {
   const [live, setLive] = useState(true);
   const [lastSync, setLastSync] = useState(null);
   const [busyId, setBusyId] = useState("");
-  const [aiCheckingId, setAiCheckingId] = useState("");
+  const [reportEntry, setReportEntry] = useState(null);
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState("");
   const [clearing, setClearing] = useState(false);
@@ -1083,36 +1082,6 @@ export default function AdminDashboard({ currentUser }) {
     }
   }
 
-  async function runAiCheck(entry) {
-    setAiCheckingId(entry.id);
-    try {
-      const response = await fetch(`/api/admin/applications/${entry.formId}/${entry.id}`, {
-        method: "POST",
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Could not run the AI check.");
-      setData((current) => ({
-        ...current,
-        applications: current.applications.map((item) =>
-          item.id === entry.id
-            ? { ...item, aiCheck: result.aiCheck, aiCheckError: result.aiCheckError }
-            : item
-        ),
-      }));
-      setError("");
-      setNotice(
-        result.aiCheck
-          ? "AI check finished."
-          : `AI check failed. ${result.aiCheckError || "No reason came back."}`
-      );
-      load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setAiCheckingId("");
-    }
-  }
-
   async function deleteApplication(entry) {
     const who = entry.memberUsername ? `@${entry.memberUsername}` : "this applicant";
     const ok = await askConfirm({
@@ -1552,8 +1521,7 @@ export default function AdminDashboard({ currentUser }) {
                     canReview={can("applications.review")}
                     canDelete={can("applications.delete")}
                     aiCheckStatus={data.aiCheckStatus}
-                    aiChecking={aiCheckingId === entry.id}
-                    onAiCheck={runAiCheck}
+                    onOpenReport={setReportEntry}
                   />
                 ))}
               </div>
@@ -1828,6 +1796,14 @@ export default function AdminDashboard({ currentUser }) {
         onClose={() => setShortcutSheetOpen(false)}
         rows={shortcutRows}
       />
+
+      {reportEntry && (
+        <AiReportDialog
+          check={reportEntry.aiCheck}
+          title={reportEntry.formTitle}
+          onClose={() => setReportEntry(null)}
+        />
+      )}
 
       {dialog}
       {promptDialog}
