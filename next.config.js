@@ -23,7 +23,6 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/community", destination: "/hub", permanent: true },
-      { source: "/join", destination: "/contact", permanent: true },
     ];
   },
   async headers() {
