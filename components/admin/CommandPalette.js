@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import useBodyScrollLock from "@/lib/useBodyScrollLock";
 import { trapTab, useMounted } from "@/components/ui/dialog-helpers";
 
-const GROUP_ORDER = ["Go to", "Actions", "Applications", "Messages", "Accounts", "Forms"];
+const GROUP_ORDER = ["Go to", "Actions", "Applications", "Accounts", "Forms"];
 const MAX_RESULTS = 6;
 // Go to and Actions are short lists, so they show in full.
 const KEEP_ALL = new Set(["Go to", "Actions"]);

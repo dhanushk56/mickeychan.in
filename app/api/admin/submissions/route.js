@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { kvGet } from "@/lib/kv";
 import { authorize, authorizeAny } from "@/lib/admin-guard";
 import { clearSubmissions, listSubmissions } from "@/lib/applications";
-import { listJoinMessages } from "@/lib/join-messages";
 import { listMembers } from "@/lib/members";
 import { annotateBlacklist } from "@/lib/blacklist";
 import { logActivity } from "@/lib/activity-log";
@@ -10,16 +9,10 @@ import { logActivity } from "@/lib/activity-log";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await authorizeAny([
-    "applications.view",
-    "messages.view",
-    "forms.view",
-    "accounts.view",
-  ]);
+  const gate = await authorizeAny(["applications.view", "forms.view", "accounts.view"]);
   if (gate.response) return gate.response;
 
-  const [join, index, members] = await Promise.all([
-    listJoinMessages(),
+  const [index, members] = await Promise.all([
     kvGet("formbuilder:index", []),
     listMembers(),
   ]);
@@ -48,7 +41,6 @@ export async function GET() {
 
   return NextResponse.json(
     {
-      join,
       applications,
       forms,
       accounts,

@@ -496,7 +496,7 @@ export default function AdminDashboard({ currentUser }) {
   const [tab, setTab] = useState("applications");
   const [filter, setFilter] = useState("pending");
   const [search, setSearch] = useState("");
-  const [data, setData] = useState({ join: [], applications: [], forms: [], accounts: [] });
+  const [data, setData] = useState({ applications: [], forms: [], accounts: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -548,7 +548,6 @@ export default function AdminDashboard({ currentUser }) {
       const next = await response.json();
       if (!mounted.current) return;
       setData({
-        join: next.join || [],
         applications: next.applications || [],
         forms: next.forms || [],
         accounts: next.accounts || [],
@@ -617,7 +616,6 @@ export default function AdminDashboard({ currentUser }) {
       interview: applications.filter((a) => a.status === "interview").length,
       accepted: applications.filter((a) => a.status === "accepted").length,
       denied: applications.filter((a) => a.status === "denied").length,
-      messages: data.join.length,
     };
   }, [data]);
 
@@ -644,8 +642,7 @@ export default function AdminDashboard({ currentUser }) {
     () =>
       [
         { id: "applications", label: "Applications", count: counts.total, show: can("applications.view") },
-        { id: "messages", label: "Messages", count: counts.messages, show: can("messages.view") },
-        { id: "enquiries", label: "Enquiries", show: can("enquiries.view") || can("messages.view") },
+        { id: "enquiries", label: "Enquiries", show: can("enquiries.view") },
         { id: "forms", label: "Forms", count: data.forms.length, show: can("forms.view") },
         { id: "accounts", label: "Accounts", count: data.accounts.length, show: can("accounts.view") },
         { id: "home", label: "Home page", show: can("home.view") },
@@ -812,20 +809,6 @@ export default function AdminDashboard({ currentUser }) {
           setTab("applications");
           setFilter("all");
           setSearch(entry.memberUsername || term);
-        },
-      });
-    }
-
-    for (const entry of data.join) {
-      entries.push({
-        id: `message-${entry.id}`,
-        group: "Messages",
-        label: entry.name || "Message",
-        hint: entry.email || entry.role || "Contact form",
-        keywords: `${entry.message || ""} ${entry.role || ""} ${entry.memberUsername || ""}`,
-        run: (term) => {
-          setTab("messages");
-          setSearch(entry.name || term);
         },
       });
     }
@@ -1009,14 +992,6 @@ export default function AdminDashboard({ currentUser }) {
     });
   }, [data.applications, filter, search]);
 
-  const filteredMessages = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return data.join;
-    return data.join.filter((entry) =>
-      [entry.name, entry.email, entry.role, entry.message].join(" ").toLowerCase().includes(term)
-    );
-  }, [data.join, search]);
-
   function exportApplications() {
     downloadCsv(`applications-${filter}`, filteredApplications, [
       { label: "Application", value: (entry) => entry.id },
@@ -1127,31 +1102,6 @@ export default function AdminDashboard({ currentUser }) {
       setError(err.message);
     } finally {
       setClearing(false);
-    }
-  }
-
-  async function deleteMessage(entry) {
-    const who = entry.memberUsername ? `@${entry.memberUsername}` : entry.name || "this sender";
-    const ok = await askConfirm({
-      title: "Delete this message?",
-      description: `The message from ${who} will be permanently removed.`,
-      confirmLabel: "Delete message",
-    });
-    if (!ok) return;
-    setBusyId(entry.id);
-    try {
-      const response = await fetch(`/api/admin/messages/${entry.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not delete that message.");
-      setData((current) => ({
-        ...current,
-        join: current.join.filter((item) => item.id !== entry.id),
-      }));
-      setNotice("Message deleted.");
-      load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusyId("");
     }
   }
 
@@ -1433,7 +1383,6 @@ export default function AdminDashboard({ currentUser }) {
           <Stat label="Pending review" value={counts.pending} accent="var(--warning)" />
           <Stat label="Accepted" value={counts.accepted} accent="var(--success)" />
           <Stat label="Rejected" value={counts.denied} accent="var(--danger)" />
-          <Stat label="Messages" value={counts.messages} />
           <Stat label="Forms" value={data.forms.length} />
           <Stat label="Accounts" value={data.accounts.length} />
         </div>
@@ -1461,25 +1410,13 @@ export default function AdminDashboard({ currentUser }) {
             ))}
           </div>
 
-          {["applications", "messages", "accounts"].includes(tab) && (
+          {["applications", "accounts"].includes(tab) && (
             <input
               ref={searchRef}
               className="input"
               style={{ maxWidth: "16rem" }}
-              placeholder={
-                tab === "messages"
-                  ? "Search messages…"
-                  : tab === "accounts"
-                    ? "Search accounts…"
-                    : "Search answers…"
-              }
-              aria-label={
-                tab === "messages"
-                  ? "Search messages"
-                  : tab === "accounts"
-                    ? "Search accounts"
-                    : "Search answers"
-              }
+              placeholder={tab === "accounts" ? "Search accounts…" : "Search answers…"}
+              aria-label={tab === "accounts" ? "Search accounts" : "Search answers"}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -1563,44 +1500,6 @@ export default function AdminDashboard({ currentUser }) {
               </div>
             )}
           </>
-        )}
-
-        {tab === "messages" && (
-          <div className="grid gap-3">
-            {filteredMessages.length === 0 && (
-              <div className="empty-state">
-                <p className="font-display font-bold">No messages yet</p>
-                <p className="muted text-sm">Messages from the contact form land here.</p>
-              </div>
-            )}
-            {filteredMessages.map((entry) => (
-              <article key={entry.id} className="glass-card application-card">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-display font-bold">{entry.name}</h3>
-                    <span className="badge badge-neutral">{entry.role}</span>
-                    {entry.memberUsername && (
-                      <span className="badge badge-neutral badge-username">@{entry.memberUsername}</span>
-                    )}
-                  </div>
-                  <span className="faint text-xs">{formatDateTime(entry.createdAt)}</span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    style={{ color: "var(--danger)" }}
-                    disabled={busyId === entry.id}
-                    onClick={() => deleteMessage(entry)}
-                  >
-                    Delete
-                  </button>
-                </div>
-                <a href={`mailto:${entry.email}`} className="text-xs font-semibold mt-1 inline-block" style={{ color: "var(--primary)" }}>
-                  {entry.email}
-                </a>
-                <p className="text-sm mt-3 whitespace-pre-wrap">{entry.message}</p>
-              </article>
-            ))}
-          </div>
         )}
 
         {tab === "accounts" && (
@@ -1759,8 +1658,8 @@ export default function AdminDashboard({ currentUser }) {
 
         {tab === "enquiries" && (
           <EnquiriesPanel
-            canManage={can("enquiries.manage") || can("messages.delete")}
-            canDelete={can("enquiries.delete") || can("messages.delete")}
+            canManage={can("enquiries.manage")}
+            canDelete={can("enquiries.delete")}
           />
         )}
 

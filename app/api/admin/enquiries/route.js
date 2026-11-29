@@ -12,9 +12,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const VIEW_PERMISSIONS = ["enquiries.view", "messages.view"];
-const MANAGE_PERMISSIONS = ["enquiries.manage", "messages.delete"];
-const DELETE_PERMISSIONS = ["enquiries.delete", "messages.delete"];
+const VIEW_PERMISSIONS = ["enquiries.view"];
+const MANAGE_PERMISSIONS = ["enquiries.manage"];
+const DELETE_PERMISSIONS = ["enquiries.delete"];
 
 export async function GET() {
   const gate = await authorizeAny(VIEW_PERMISSIONS);

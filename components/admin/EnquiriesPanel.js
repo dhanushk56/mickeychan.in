@@ -209,8 +209,8 @@ export default function EnquiriesPanel({ canManage = false, canDelete = false })
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="muted text-sm max-w-xl">
-          Messages from the public contact form. Enquiries from signed-in accounts appear in
-          Messages, and applications stay in Applications.
+          Messages sent through /contact land here, with a reference number for the sender.
+          Applications stay in Applications.
         </p>
         <button type="button" className="btn btn-secondary btn-sm" onClick={load} disabled={loading}>
           {loading ? "Loading…" : "Refresh"}
