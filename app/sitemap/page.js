@@ -24,7 +24,6 @@ const SECTIONS = [
     links: [
       { href: "/positions", label: "Open positions", note: "Roles currently open, with application forms" },
       { href: "/contact", label: "Contact", note: "Send a message without creating an account" },
-      { href: "/join", label: "Start a conversation", note: "Message the team from your account" },
     ],
   },
   {
@@ -96,7 +95,7 @@ export default function SitemapPage() {
               Send a message and we&apos;ll point you at the right page.
             </p>
           </div>
-          <Link href="/join" className="btn btn-primary">
+          <Link href="/contact" className="btn btn-primary">
             Start a conversation <span aria-hidden="true">↗</span>
           </Link>
         </div>

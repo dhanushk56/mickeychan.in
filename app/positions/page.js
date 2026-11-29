@@ -131,7 +131,7 @@ export default async function PositionsPage() {
             <p className="muted text-sm max-w-md">
               Check back soon, or send a message on the contact page and tell us what you&apos;d like to do.
             </p>
-            <Link href="/join" className="btn btn-secondary btn-sm mt-2">
+            <Link href="/contact" className="btn btn-secondary btn-sm mt-2">
               Get in touch
             </Link>
           </div>
@@ -191,7 +191,7 @@ export default async function PositionsPage() {
               Tell us what you&apos;d bring to the channel. We read everything.
             </p>
           </div>
-          <Link href="/join" className="btn btn-primary">
+          <Link href="/contact" className="btn btn-primary">
             Start a conversation <span aria-hidden="true">↗</span>
           </Link>
         </div>

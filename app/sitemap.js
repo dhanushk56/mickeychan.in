@@ -25,7 +25,6 @@ const PAGES = [
   { path: "/ideas", changeFrequency: "weekly", priority: 0.6 },
   { path: "/socials", changeFrequency: "monthly", priority: 0.7 },
   { path: "/contact", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/join", changeFrequency: "monthly", priority: 0.5 },
   { path: "/sitemap", changeFrequency: "monthly", priority: 0.4 },
 ];
 

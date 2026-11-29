@@ -225,7 +225,7 @@ export default async function Home() {
               <Link href="/videos" className="btn btn-primary">
                 Explore videos <span aria-hidden="true">↗</span>
               </Link>
-              <Link href="/join" className="btn btn-secondary">
+              <Link href="/contact" className="btn btn-secondary">
                 Join the community
               </Link>
             </div>
@@ -562,7 +562,7 @@ export default async function Home() {
                 </div>
               ))}
             </dl>
-            <Link href="/join" className="btn btn-secondary w-full mt-5">
+            <Link href="/contact" className="btn btn-secondary w-full mt-5">
               Get in touch <span aria-hidden="true">↗</span>
             </Link>
           </aside>
@@ -811,7 +811,7 @@ export default async function Home() {
             straight in the inbox.
           </p>
           <div className="home-actions home-actions-center">
-            <Link href="/join" className="btn btn-primary">
+            <Link href="/contact" className="btn btn-primary">
               Start a conversation <span aria-hidden="true">↗</span>
             </Link>
             <Link href="/positions" className="btn btn-secondary">

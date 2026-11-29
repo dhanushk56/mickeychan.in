@@ -21,7 +21,10 @@ const nextConfig = {
   turbopack: { root: __dirname },
   // The overview page moved to /hub. Member profiles stay under /community.
   async redirects() {
-    return [{ source: "/community", destination: "/hub", permanent: true }];
+    return [
+      { source: "/community", destination: "/hub", permanent: true },
+      { source: "/join", destination: "/contact", permanent: true },
+    ];
   },
   async headers() {
     return [

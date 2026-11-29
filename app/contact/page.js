@@ -58,14 +58,6 @@ export default async function ContactPage() {
           defaultEmail={member?.email || ""}
           emailConfigured={isEmailConfigured()}
         />
-
-        <p className="faint text-xs mt-6 leading-relaxed">
-          Prefer the old contact form?{" "}
-          <Link href="/join" className="hover:underline">
-            It still works for signed-in accounts
-          </Link>
-          .
-        </p>
       </div>
     </main>
   );

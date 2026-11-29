@@ -21,7 +21,7 @@ const PAGE_LABELS = {
   "/announcements": "Announcements",
   "/socials": "Socials",
   "/positions": "Open positions",
-  "/join": "Contact",
+  "/contact": "Contact",
   "/login": "Log in",
   "/register": "Create account",
   "/forgot-password": "Reset password",
