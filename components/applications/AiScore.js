@@ -82,8 +82,29 @@ export function ApplicantAiCheck({ check, size = 180 }) {
   );
 }
 
-export function AiCheckPanel({ check }) {
-  if (!check || typeof check.score !== "number") return null;
+export function AiCheckPanel({ check, error, enabled = true, busy = false, onRetry }) {
+  if (!check || typeof check.score !== "number") {
+    const message = !enabled
+      ? "AI check is off. Add OPENROUTER_API_KEY to this deployment, redeploy, then run it again."
+      : error || "No AI check is stored for this application yet.";
+    return (
+      <section className="ai-check">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm muted min-w-0 break-words">{message}</p>
+          {enabled && onRetry && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              onClick={onRetry}
+            >
+              {busy ? "Checking…" : "Run AI check"}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
   const answers = Array.isArray(check.answers) ? check.answers : [];
 
   return (

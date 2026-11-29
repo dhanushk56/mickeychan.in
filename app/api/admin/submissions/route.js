@@ -16,7 +16,9 @@ export const maxDuration = 60;
 // refresh into a batch job. Older applications are scored over the next polls.
 const BACKFILL_PER_LOAD = 2;
 const CLAIM_SECONDS = 600;
-const RETRY_AFTER_MS = 6 * 60 * 60 * 1000;
+// A failed check is tried again after ten minutes, so fixing the key or the model
+// list shows up on the next few console refreshes instead of the next day.
+const RETRY_AFTER_MS = 10 * 60 * 1000;
 
 function aiCheckDue(submission) {
   if (submission.aiCheck) return false;
@@ -40,10 +42,13 @@ async function backfillAiChecks(index, perForm) {
       const claim = await kvIncr(`ai-check:run:${formId}:${submission.id}`, CLAIM_SECONDS);
       if (claim > 1) continue;
       const form = await kvGet(`formbuilder:form:${formId}`, null);
-      const check = form ? await analyzeSubmission(form, submission.responses) : null;
+      const { check, error } = form
+        ? await analyzeSubmission(form, submission.responses)
+        : { check: null, error: "The form was deleted, so its answers cannot be scored." };
       const next = {
         ...submission,
         aiCheck: check,
+        aiCheckError: error,
         ...(check ? {} : { aiCheckTriedAt: new Date().toISOString() }),
       };
       await saveSubmission(formId, next);
@@ -93,6 +98,7 @@ export async function GET() {
       applications,
       forms,
       accounts,
+      aiCheckStatus: { enabled: aiCheckEnabled() },
       generatedAt: new Date().toISOString(),
     },
     { headers: { "Cache-Control": "no-store, max-age=0" } }

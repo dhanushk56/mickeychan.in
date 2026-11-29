@@ -146,7 +146,17 @@ function Stat({ label, value, accent }) {
   );
 }
 
-function ApplicationCard({ entry, busy, onStatus, onDelete, canReview, canDelete }) {
+function ApplicationCard({
+  entry,
+  busy,
+  onStatus,
+  onDelete,
+  canReview,
+  canDelete,
+  aiCheckStatus,
+  aiChecking,
+  onAiCheck,
+}) {
   const [expanded, setExpanded] = useState(false);
   const questions = entry.questions || [];
   const shown = expanded ? questions : questions.slice(0, 3);
@@ -229,7 +239,13 @@ function ApplicationCard({ entry, busy, onStatus, onDelete, canReview, canDelete
         </button>
       )}
 
-      <AiCheckPanel check={entry.aiCheck} />
+      <AiCheckPanel
+        check={entry.aiCheck}
+        error={entry.aiCheckError}
+        enabled={aiCheckStatus?.enabled !== false}
+        busy={aiChecking}
+        onRetry={() => onAiCheck(entry)}
+      />
 
       {entry.reviewNote && (
         <p className="muted text-sm mt-2 whitespace-pre-wrap">"{entry.reviewNote}"</p>
@@ -499,13 +515,19 @@ export default function AdminDashboard({ currentUser }) {
   const [tab, setTab] = useState("applications");
   const [filter, setFilter] = useState("pending");
   const [search, setSearch] = useState("");
-  const [data, setData] = useState({ applications: [], forms: [], accounts: [] });
+  const [data, setData] = useState({
+    applications: [],
+    forms: [],
+    accounts: [],
+    aiCheckStatus: null,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [live, setLive] = useState(true);
   const [lastSync, setLastSync] = useState(null);
   const [busyId, setBusyId] = useState("");
+  const [aiCheckingId, setAiCheckingId] = useState("");
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState("");
   const [clearing, setClearing] = useState(false);
@@ -554,6 +576,7 @@ export default function AdminDashboard({ currentUser }) {
         applications: next.applications || [],
         forms: next.forms || [],
         accounts: next.accounts || [],
+        aiCheckStatus: next.aiCheckStatus || null,
       });
       setLastSync(new Date());
       setError("");
@@ -1060,6 +1083,36 @@ export default function AdminDashboard({ currentUser }) {
     }
   }
 
+  async function runAiCheck(entry) {
+    setAiCheckingId(entry.id);
+    try {
+      const response = await fetch(`/api/admin/applications/${entry.formId}/${entry.id}`, {
+        method: "POST",
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Could not run the AI check.");
+      setData((current) => ({
+        ...current,
+        applications: current.applications.map((item) =>
+          item.id === entry.id
+            ? { ...item, aiCheck: result.aiCheck, aiCheckError: result.aiCheckError }
+            : item
+        ),
+      }));
+      setError("");
+      setNotice(
+        result.aiCheck
+          ? "AI check finished."
+          : `AI check failed. ${result.aiCheckError || "No reason came back."}`
+      );
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAiCheckingId("");
+    }
+  }
+
   async function deleteApplication(entry) {
     const who = entry.memberUsername ? `@${entry.memberUsername}` : "this applicant";
     const ok = await askConfirm({
@@ -1498,6 +1551,9 @@ export default function AdminDashboard({ currentUser }) {
                     onDelete={deleteApplication}
                     canReview={can("applications.review")}
                     canDelete={can("applications.delete")}
+                    aiCheckStatus={data.aiCheckStatus}
+                    aiChecking={aiCheckingId === entry.id}
+                    onAiCheck={runAiCheck}
                   />
                 ))}
               </div>

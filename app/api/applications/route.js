@@ -156,7 +156,7 @@ export async function POST(request) {
     return NextResponse.json({ error: attachmentProblem }, { status: 400 });
   }
 
-  const aiCheck = await analyzeSubmission(form, responses);
+  const { check: aiCheck, error: aiCheckError } = await analyzeSubmission(form, responses);
 
   await saveSubmission(formId, {
     id: crypto.randomUUID(),
@@ -169,6 +169,7 @@ export async function POST(request) {
     memberUsername: member.username,
     memberName: member.name,
     aiCheck,
+    aiCheckError,
   });
 
   await logActivity({
