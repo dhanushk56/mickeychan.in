@@ -106,8 +106,9 @@ Every route below is same-origin guarded for mutations by the middleware unless 
 - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_REDIRECT_URI` (optional): Discord sign-in.
 - `SITE_URL` (optional): canonical origin for links; defaults to the request host.
 - `CRON_SECRET` (required for the snapshot job): bearer token for `/api/cron/snapshot`.
-- `AI_API_KEY` (optional): turns on the AI check on applications. Without it, applications submit exactly as they did before and no score is stored.
-- `AI_BASE_URL`, `AI_MODEL` (optional): point the check at another OpenAI-compatible endpoint or model. Defaults are `https://api.openai.com/v1` and `gpt-4o-mini`.
+- `OPENROUTER_API_KEY` (optional): turns on the AI check on applications. Without it, applications submit exactly as they did before and no score is stored. `AI_API_KEY` is read as a fallback name.
+- `AI_MODEL`, `AI_FALLBACK_MODELS` (optional): the model chain, comma separated. Defaults are `~anthropic/claude-haiku-latest`, `openai/gpt-5.4-nano` and `~deepseek/deepseek-flash-latest`, tried in order.
+- `AI_BASE_URL` (optional): another OpenAI-compatible endpoint. Defaults to `https://openrouter.ai/api/v1`.
 
 ## 8. External integration setup
 
