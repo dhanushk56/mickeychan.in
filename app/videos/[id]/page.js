@@ -47,7 +47,7 @@ export async function generateMetadata({ params }) {
 export default async function VideoPage({ params }) {
   const { id } = await params;
   const all = await getVideos();
-  const video = all.find((entry) => entry.id === id) || (await getVideo(id));
+  const video = await getVideo(id, all);
   if (!video) notFound();
 
   const channel = channelOf(video);
