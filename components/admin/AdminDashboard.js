@@ -545,7 +545,6 @@ export default function AdminDashboard({ currentUser }) {
   const [adminState, setAdminState] = useState({ admins: [], roles: [] });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutSheetOpen, setShortcutSheetOpen] = useState(false);
-  const [modKey, setModKey] = useState("Ctrl");
   const searchRef = useRef(null);
   const tabRefs = useRef(new Map());
 
@@ -873,7 +872,6 @@ export default function AdminDashboard({ currentUser }) {
       {
         group: "Everywhere",
         items: [
-          { label: "Open global search", keys: [modKey, "K"] },
           { label: "Jump to this tab's search box", keys: ["/"] },
           { label: "Refresh console data", keys: ["R"] },
           { label: "Show this list", keys: ["?"] },
@@ -897,13 +895,8 @@ export default function AdminDashboard({ currentUser }) {
         ],
       },
     ],
-    [modKey]
+    []
   );
-
-  useEffect(() => {
-    if (typeof navigator === "undefined") return;
-    if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setModKey("⌘");
-  }, []);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -914,12 +907,6 @@ export default function AdminDashboard({ currentUser }) {
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
           target.isContentEditable);
-
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setPaletteOpen((open) => !open);
-        return;
-      }
 
       if (event.key === "Escape") {
         if (paletteOpen) {
@@ -1339,7 +1326,6 @@ export default function AdminDashboard({ currentUser }) {
               type="button"
               className="btn btn-secondary btn-sm admin-search-trigger"
               onClick={() => setPaletteOpen(true)}
-              aria-keyshortcuts={modKey === "⌘" ? "Meta+K" : "Control+K"}
             >
               <svg
                 width="14"
@@ -1354,7 +1340,6 @@ export default function AdminDashboard({ currentUser }) {
                 <path d="m20 20-3.6-3.6" strokeLinecap="round" />
               </svg>
               Search
-              <kbd className="kbd">{modKey} K</kbd>
             </button>
             <button
               type="button"
@@ -1789,7 +1774,6 @@ export default function AdminDashboard({ currentUser }) {
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         items={searchIndex}
-        modKey={modKey}
       />
       <ShortcutSheet
         open={shortcutSheetOpen}

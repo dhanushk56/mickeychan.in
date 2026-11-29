@@ -27,12 +27,6 @@ export default function SearchPanel({ query, ready, results, minLength }) {
           target.tagName === "SELECT" ||
           target.isContentEditable);
 
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        focusBox();
-        return;
-      }
-
       if (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         focusBox();
@@ -105,7 +99,7 @@ export default function SearchPanel({ query, ready, results, minLength }) {
             onKeyDown={onBoxKeyDown}
             placeholder="A video title, a notice, a thread"
             autoComplete="off"
-            aria-keyshortcuts="Control+K Meta+K"
+            aria-keyshortcuts="/"
           />
         </label>
         <button type="submit" className="btn btn-primary">

@@ -15,7 +15,7 @@ function searchText(item) {
 }
 
 
-export function CommandPalette({ open, onClose, items, modKey = "Ctrl" }) {
+export function CommandPalette({ open, onClose, items }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
@@ -152,7 +152,6 @@ export function CommandPalette({ open, onClose, items, modKey = "Ctrl" }) {
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="kbd">{modKey} K</kbd>
         </div>
 
         <div

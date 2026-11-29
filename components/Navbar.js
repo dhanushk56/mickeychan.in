@@ -42,7 +42,6 @@ export default function Navbar({ locked = false }) {
   const [member, setMember] = useState(null);
   const [accountOpen, setAccountOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [modKey, setModKey] = useState("Ctrl");
   const accountRef = useRef(null);
   const searchRef = useRef(null);
   const drawerSearchRef = useRef(null);
@@ -119,8 +118,7 @@ export default function Navbar({ locked = false }) {
       if (document.querySelector('[aria-modal="true"]')) return;
 
       const wantsSearch =
-        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") ||
-        (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey);
+        event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
       if (!wantsSearch) return;
 
       event.preventDefault();
@@ -143,11 +141,6 @@ export default function Navbar({ locked = false }) {
 
   // The same sheet the console uses, opened with "?" or from the footer, with
   // T for the top of the page.
-  useEffect(() => {
-    if (typeof navigator === "undefined") return;
-    if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) setModKey("⌘");
-  }, []);
-
   useEffect(() => {
     const openSheet = () => setShortcutsOpen(true);
     window.addEventListener("mc:shortcuts", openSheet);
@@ -191,8 +184,7 @@ export default function Navbar({ locked = false }) {
     {
       group: "Everywhere",
       items: [
-        { label: "Open search", keys: [modKey, "K"] },
-        { label: "Focus the search box", keys: ["/"] },
+        { label: "Open search", keys: ["/"] },
         { label: "Back to top", keys: ["T"] },
         { label: "Show this list", keys: ["?"] },
         { label: "Close this list", keys: ["Esc"] },
@@ -366,7 +358,7 @@ export default function Navbar({ locked = false }) {
                 onKeyDown={onSearchKeyDown}
                 placeholder="Search"
                 aria-label="Search the site"
-                aria-keyshortcuts="Control+K Meta+K"
+                aria-keyshortcuts="/"
                 autoComplete="off"
               />
               <kbd className="kbd nav-search-kbd" aria-hidden="true">
@@ -496,7 +488,7 @@ export default function Navbar({ locked = false }) {
             onKeyDown={onSearchKeyDown}
             placeholder="Search the site"
             aria-label="Search the site"
-            aria-keyshortcuts="Control+K Meta+K"
+            aria-keyshortcuts="/"
             autoComplete="off"
           />
           <button type="submit" className="mobile-nav-search-submit" aria-label="Search">
