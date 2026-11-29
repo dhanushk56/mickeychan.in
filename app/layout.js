@@ -26,6 +26,7 @@ import RouteWipe from "@/components/RouteWipe";
 import PageEnter from "@/components/PageEnter";
 import PetalCursor from "@/components/PetalCursor";
 import BackToTop from "@/components/BackToTop";
+import NoViewSource from "@/components/NoViewSource";
 
 export const metadata = {
   title: {
@@ -95,6 +96,7 @@ export default async function RootLayout({ children }) {
           <ScrollReveal />
         </Suspense>
         <PageEnter />
+        <NoViewSource />
         <Suspense fallback={null}>
           <RouteWipe />
         </Suspense>
