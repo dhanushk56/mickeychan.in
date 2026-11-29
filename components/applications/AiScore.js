@@ -61,6 +61,27 @@ export function AiScoreGauge({ score, label = "AI likelihood", size = 180 }) {
   );
 }
 
+const APPLICANT_NOTES = {
+  low: "Most of these answers read as written by hand.",
+  mixed: "Some of these answers read as if a tool helped with the wording.",
+  high: "Most of these answers read as if a tool wrote them.",
+};
+
+// The same card is used right after submitting and on the page an applicant
+// comes back to, so the score reads the same in both places.
+export function ApplicantAiCheck({ check, size = 180 }) {
+  if (!check || typeof check.score !== "number") return null;
+  return (
+    <div className="ai-check ai-check-applicant">
+      <AiScoreGauge score={check.score} size={size} />
+      <p className="muted text-sm leading-relaxed">{APPLICANT_NOTES[scoreTier(check.score)]}</p>
+      <p className="faint text-xs leading-relaxed">
+        This is a language model&apos;s estimate, not a decision. The team reads every answer.
+      </p>
+    </div>
+  );
+}
+
 export function AiCheckPanel({ check }) {
   if (!check || typeof check.score !== "number") return null;
   const answers = Array.isArray(check.answers) ? check.answers : [];

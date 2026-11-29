@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 import FormRenderer from "@/components/form-builder/FormRenderer";
-import { AiScoreGauge, scoreTier } from "@/components/applications/AiScore";
-
-const APPLICANT_COPY = {
-  low: "Most of these answers read as written by hand.",
-  mixed: "Some of these answers read as if a tool helped with the wording.",
-  high: "Most of these answers read as if a tool wrote them.",
-};
+import { ApplicantAiCheck } from "@/components/applications/AiScore";
 
 export default function ApplyForm({ form, formId }) {
   const [submitting, setSubmitting] = useState(false);
@@ -45,15 +39,7 @@ export default function ApplyForm({ form, formId }) {
         <div className="glass-inset icon-button mx-auto mb-5" aria-hidden="true">✓</div>
         <p className="font-display text-2xl font-bold mb-2">Submitted</p>
         <p className="muted leading-relaxed">{form.successMessage}</p>
-        {check && (
-          <div className="ai-check ai-check-applicant">
-            <AiScoreGauge score={check.score} size={190} />
-            <p className="muted text-sm leading-relaxed">{APPLICANT_COPY[scoreTier(check.score)]}</p>
-            <p className="faint text-xs leading-relaxed">
-              This is a language model&apos;s estimate, not a decision. The team reads every answer.
-            </p>
-          </div>
-        )}
+        <ApplicantAiCheck check={check} size={190} />
         <p className="faint text-xs mt-6">You can close this page.</p>
       </div>
     );

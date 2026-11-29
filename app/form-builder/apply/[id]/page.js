@@ -21,6 +21,7 @@ import { EMAIL_VERIFICATION_REQUIRED } from "@/lib/features";
 import { blacklistEntry } from "@/lib/blacklist";
 import ApplicationTimeline from "@/components/applications/ApplicationTimeline";
 import RoleDetails from "@/components/applications/RoleDetails";
+import { ApplicantAiCheck } from "@/components/applications/AiScore";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -147,6 +148,7 @@ export default async function ApplyPage({ params }) {
         <p className="muted text-sm leading-relaxed whitespace-pre-wrap">
           {gate.submission.reviewNote || STATUS_TEXT[gate.status]}
         </p>
+        <ApplicantAiCheck check={gate.submission.aiCheck} size={170} />
         <ApplicationTimeline submission={gate.submission} />
         <p className="faint text-xs">
           Submitted <LocalTime iso={gate.submission.createdAt} />
