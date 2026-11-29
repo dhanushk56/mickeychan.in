@@ -54,6 +54,21 @@
   gap: .5rem;
 }
 
+.bell-confirm {
+  display: grid;
+  gap: .5rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--glass-line);
+}
+
+.bell-foot {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  padding-top: .55rem;
+  border-top: 1px solid var(--glass-line);
+}
+
 .bell-list {
   display: grid;
   gap: .35rem;

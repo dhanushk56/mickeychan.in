@@ -22,6 +22,8 @@ export default function NotificationsBell() {
   const [items, setItems] = useState([]);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const wrap = useRef(null);
 
   useEffect(() => {
@@ -57,24 +59,29 @@ export default function NotificationsBell() {
 
   const unread = items.filter((entry) => !entry.read).length;
 
-  async function markRead(ids) {
+  async function run(action) {
+    setBusy(true);
     try {
       const response = await fetch("/api/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(ids ? { action: "read", ids } : { action: "read-all" }),
+        body: JSON.stringify({ action }),
       });
       const data = await response.json().catch(() => ({}));
-      if (response.ok && Array.isArray(data?.notifications)) setItems(data.notifications);
+      if (!response.ok) return;
+      setItems(Array.isArray(data?.notifications) ? data.notifications : []);
+      setConfirmClear(false);
+      if (action === "clear") setOpen(false);
     } catch {
-      // Leaving the badge alone is better than clearing state that never saved.
+      // Leaving the list alone is better than clearing state that never saved.
+    } finally {
+      setBusy(false);
     }
   }
 
-  function openPanel() {
-    const next = !open;
-    setOpen(next);
-    if (next && unread > 0) markRead();
+  function togglePanel() {
+    setConfirmClear(false);
+    setOpen((current) => !current);
   }
 
   if (loaded && items.length === 0) return null;
@@ -88,7 +95,7 @@ export default function NotificationsBell() {
         aria-haspopup="true"
         aria-expanded={open}
         data-unread={unread > 0}
-        onClick={openPanel}
+        onClick={togglePanel}
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
@@ -101,35 +108,80 @@ export default function NotificationsBell() {
         <div className="bell-pop" role="dialog" aria-label="Notifications">
           <div className="bell-head">
             <p className="font-display font-bold text-sm">Notifications</p>
-            {unread > 0 && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => markRead()}>
-                Mark all read
-              </button>
-            )}
           </div>
 
           {items.length === 0 ? (
             <p className="faint text-xs">Nothing yet. Updates about your applications and messages land here.</p>
+          ) : confirmClear ? (
+            <div className="bell-confirm">
+              <p className="text-sm font-semibold">Clear all notifications?</p>
+              <p className="faint text-xs leading-relaxed">
+                Every notification in your list is removed. This can&apos;t be undone.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  disabled={busy}
+                  onClick={() => run("clear")}
+                  autoFocus
+                >
+                  Clear all
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy}
+                  onClick={() => setConfirmClear(false)}
+                >
+                  Keep them
+                </button>
+              </div>
+            </div>
           ) : (
-            <ul className="bell-list">
-              {items.slice(0, 12).map((entry) => (
-                <li key={entry.id} className="bell-item" data-unread={!entry.read}>
-                  {entry.href ? (
-                    <Link href={entry.href} className="bell-link" onClick={() => setOpen(false)}>
-                      <span className="bell-title">{entry.title}</span>
-                      {entry.body && <span className="bell-body">{entry.body}</span>}
-                      <span className="faint text-xs">{timeAgo(entry.at)}</span>
-                    </Link>
-                  ) : (
-                    <div className="bell-link">
-                      <span className="bell-title">{entry.title}</span>
-                      {entry.body && <span className="bell-body">{entry.body}</span>}
-                      <span className="faint text-xs">{timeAgo(entry.at)}</span>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="bell-list">
+                {items.slice(0, 12).map((entry) => (
+                  <li key={entry.id} className="bell-item" data-unread={!entry.read}>
+                    {entry.href ? (
+                      <Link href={entry.href} className="bell-link" onClick={() => setOpen(false)}>
+                        <span className="bell-title">{entry.title}</span>
+                        {entry.body && <span className="bell-body">{entry.body}</span>}
+                        <span className="faint text-xs">{timeAgo(entry.at)}</span>
+                      </Link>
+                    ) : (
+                      <div className="bell-link">
+                        <span className="bell-title">{entry.title}</span>
+                        {entry.body && <span className="bell-body">{entry.body}</span>}
+                        <span className="faint text-xs">{timeAgo(entry.at)}</span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="bell-foot">
+                {unread > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    disabled={busy}
+                    onClick={() => run("read-all")}
+                  >
+                    Mark all as read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ color: "var(--danger)", marginLeft: "auto" }}
+                  disabled={busy}
+                  onClick={() => setConfirmClear(true)}
+                >
+                  Clear all
+                </button>
+              </div>
+            </>
           )}
         </div>
       )}
