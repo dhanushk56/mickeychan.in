@@ -13,6 +13,7 @@ const EMPTY_LOCK = {
   prompt: "",
   hint: "",
   answer: "",
+  alternates: "",
   message: "",
   choices: "",
   points: 10,
@@ -115,9 +116,14 @@ export default function ArgPanel({ canManage }) {
       .split(",")
       .map((choice) => choice.trim())
       .filter(Boolean);
+    const alternates = String(lock.alternates || "")
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean);
     const ok = await send("puzzle", "save", {
       ...lock,
       choices,
+      alternates,
       points: Number(lock.points) || 10,
       id: lockId || undefined,
     });
@@ -507,6 +513,18 @@ export default function ArgPanel({ canManage }) {
             </label>
 
             <label className="field">
+              <span className="field-label">Also accept (optional, comma separated)</span>
+              <input
+                className="input"
+                value={lock.alternates}
+                onChange={(event) =>
+                  setLock((current) => ({ ...current, alternates: event.target.value }))
+                }
+                placeholder="Nine, Day 9"
+              />
+            </label>
+
+            <label className="field">
               <span className="field-label">Choices (optional, comma separated)</span>
               <input
                 className="input"
@@ -588,6 +606,7 @@ export default function ArgPanel({ canManage }) {
                           prompt: entry.prompt,
                           hint: entry.hint,
                           answer: entry.answer,
+                          alternates: (entry.alternates || []).join(", "),
                           message: entry.message,
                           choices: entry.choices.join(", "),
                           points: entry.points,
