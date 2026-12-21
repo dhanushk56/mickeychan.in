@@ -8,6 +8,7 @@ import {
   questionHint,
   questionIsVisible,
   questionRules,
+  repeatGroupKey,
   sectionIsVisible,
   typeMeta,
   validateSection,
@@ -44,16 +45,18 @@ function pickedLabels(value) {
   return typeof value === "string" && value.trim() ? [value] : [];
 }
 
-// Labels already used by an earlier no-repeat question stay out of the options
-// here, so the same answer can't be picked for more than one question.
+// Labels already used by an earlier no-repeat question in the same group stay
+// out of the options here, so the same answer can't be picked twice in a group.
 function takenLabels(question, visibleAll, responses) {
   if (!question?.noRepeat || typeMeta(question.type).kind !== "choice") return null;
   const index = visibleAll.findIndex((entry) => entry.id === question.id);
   if (index <= 0) return null;
+  const group = repeatGroupKey(question);
   const taken = new Set();
   for (const other of visibleAll.slice(0, index)) {
     if (other.id === question.id) continue;
     if (!other.noRepeat || typeMeta(other.type).kind !== "choice") continue;
+    if (repeatGroupKey(other) !== group) continue;
     for (const label of pickedLabels(responses[other.id])) {
       taken.add(label.trim().toLowerCase());
     }
@@ -606,10 +609,12 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
       if (!changed?.noRepeat || typeMeta(changed.type).kind !== "choice") return next;
       const claimed = new Set(pickedLabels(value).map((label) => label.trim().toLowerCase()));
       if (claimed.size === 0) return next;
+      const group = repeatGroupKey(changed);
       // Changing an earlier answer frees its old label and clears any later
-      // question that was using the label now picked here.
+      // question in the same group that was using the label now picked here.
       for (const other of allQuestions) {
         if (other.id === id || !other.noRepeat || typeMeta(other.type).kind !== "choice") continue;
+        if (repeatGroupKey(other) !== group) continue;
         const otherValue = next[other.id];
         if (Array.isArray(otherValue)) {
           const kept = otherValue.filter(

@@ -46,7 +46,11 @@ export async function PUT(request, { params }) {
     description: normalizeRichText(section?.description),
     questions: (Array.isArray(section?.questions) ? section.questions : [])
       .slice(0, 100)
-      .map((question) => ({ ...question, description: normalizeRichText(question?.description) })),
+      .map((question) => ({
+        ...question,
+        description: normalizeRichText(question?.description),
+        repeatGroup: typeof question?.repeatGroup === "string" ? question.repeatGroup.slice(0, 80) : "",
+      })),
   }));
 
   const form = {

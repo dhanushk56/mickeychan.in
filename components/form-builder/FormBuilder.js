@@ -207,6 +207,17 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
     };
   }, [form.sections]);
 
+  const answerGroups = useMemo(() => {
+    const seen = new Set();
+    for (const section of form.sections) {
+      for (const question of section.questions || []) {
+        const group = typeof question.repeatGroup === "string" ? question.repeatGroup.trim() : "";
+        if (group) seen.add(group);
+      }
+    }
+    return [...seen];
+  }, [form.sections]);
+
   function commit(updater) {
     setForm((current) => updater(current));
     setDirty(true);
@@ -361,6 +372,7 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
               meta.kind === "scale" ? q.scale || { min: 1, max: 5, minLabel: "", maxLabel: "" } : null,
             rules: defaultRules(newType),
             noRepeat: meta.kind === "choice" ? Boolean(q.noRepeat) : false,
+            repeatGroup: meta.kind === "choice" ? q.repeatGroup || "" : "",
           };
         })
       )
@@ -1210,9 +1222,34 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                         })()}
 
                         {meta.kind === "choice" && question.noRepeat && (
-                          <p className="faint text-xs">
-                            An answer picked here can&apos;t be picked in another question with this on.
-                          </p>
+                          <div className="grid gap-2">
+                            <label className="field" style={{ maxWidth: "18rem" }}>
+                              <span className="field-label">Answer group</span>
+                              <input
+                                className="input"
+                                value={question.repeatGroup || ""}
+                                list={`answer-groups-${question.id}`}
+                                maxLength={80}
+                                placeholder="Default"
+                                onChange={(event) =>
+                                  updateQuestion(section.id, question.id, {
+                                    repeatGroup: event.target.value,
+                                  })
+                                }
+                              />
+                              <datalist id={`answer-groups-${question.id}`}>
+                                {answerGroups.map((group) => (
+                                  <option key={group} value={group} />
+                                ))}
+                              </datalist>
+                            </label>
+                            <p className="faint text-xs">
+                              An answer picked here can&apos;t be picked in another question with the
+                              same group name. Questions outside the group can still use it. Leave
+                              the group empty to share with other ungrouped questions. Members do not
+                              see group names.
+                            </p>
+                          </div>
                         )}
 
                         <div
@@ -1234,7 +1271,7 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                             {meta.kind === "choice" && (
                               <label
                                 className="flex items-center gap-2 text-sm muted"
-                                title="An answer picked here can't be picked in another question with this on."
+                                title="An answer picked here can't be picked in another question in the same group."
                               >
                                 <input
                                   type="checkbox"
