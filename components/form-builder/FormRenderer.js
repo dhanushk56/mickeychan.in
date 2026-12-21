@@ -571,7 +571,7 @@ function QuestionField({ question, value, onChange, error, blocked }) {
       <Hint question={question} />
 
       {error && (
-        <p className="text-xs mt-2" style={{ color: "var(--danger)" }}>
+        <p className="text-xs mt-2" style={{ color: "var(--danger)", whiteSpace: "pre-wrap" }}>
           {error}
         </p>
       )}
