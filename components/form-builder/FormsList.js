@@ -96,8 +96,8 @@ function ImportDialog({ onClose, onDone }) {
           <>
             <p className="muted text-sm leading-relaxed">
               Paste a link to a Google Form that anyone can open. The form is saved as a draft with
-              its sections, questions, answer rules, section jumps, text formatting and theme font
-              and colors.
+              its sections, questions, answer rules, error messages, section jumps, text formatting
+              and fonts. Imported forms use the site's colors.
             </p>
             <label className="field">
               <span className="field-label">Form name</span>

@@ -579,52 +579,7 @@ function QuestionField({ question, value, onChange, error, blocked }) {
   );
 }
 
-function hexChannels(hex) {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ""));
-  if (!match) return null;
-  return [parseInt(match[1], 16), parseInt(match[2], 16), parseInt(match[3], 16)];
-}
 
-function isLightColor(hex) {
-  const channels = hexChannels(hex);
-  if (!channels) return false;
-  const [red, green, blue] = channels;
-  return (red * 299 + green * 587 + blue * 114) / 1000 >= 150;
-}
-
-function inkFor(hex) {
-  return isLightColor(hex) ? "#1f1d24" : "#f4f0ff";
-}
-
-function inkAlpha(hex, alpha) {
-  const channels = hexChannels(hex);
-  if (!channels) return hex;
-  return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${alpha})`;
-}
-
-// A light imported colour needs dark text and softer glass, so the same form
-// variables are switched for this subtree only. The rest of the site stays dark.
-const LIGHT_SURFACE = {
-  "--text": "#1f1d24",
-  "--text-muted": "rgba(31, 29, 36, .72)",
-  "--text-faint": "rgba(31, 29, 36, .56)",
-  "--glass": "rgba(255, 255, 255, .72)",
-  "--glass-soft": "rgba(255, 255, 255, .5)",
-  "--glass-strong": "rgba(255, 255, 255, .92)",
-  "--glass-inset": "rgba(31, 29, 36, .05)",
-  "--glass-line": "rgba(31, 29, 36, .12)",
-  "--glass-edge": "rgba(31, 29, 36, .16)",
-  "--glass-shadow": "0 18px 40px -26px rgba(31, 29, 36, .28)",
-  "--glass-highlight": "rgba(255, 255, 255, .85)",
-  "--glass-sheen": "rgba(255, 255, 255, .5)",
-  "--glass-tint": "rgba(255, 255, 255, .5)",
-  "--hover-tint": "rgba(31, 29, 36, .06)",
-  "--primary": "#5b3bc0",
-  "--primary-strong": "#4a2ca8",
-  "--primary-soft": "rgba(91, 59, 192, .12)",
-  "--accent": "#c2367f",
-  "--focus-ring": "rgba(91, 59, 192, .25)",
-};
 
 export default function FormRenderer({ form, mode = "fill", onSubmit, submitting = false }) {
   const [sectionIndex, setSectionIndex] = useState(0);
@@ -732,27 +687,8 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
 
   const theme = formTheme(form);
   const rootStyle = { maxWidth: "44rem", marginInline: "auto", width: "100%" };
-  const headerStyle = {};
   if (theme?.bodyFont) {
     rootStyle.fontFamily = `'${theme.bodyFont}', 'DM Sans', system-ui, sans-serif`;
-  }
-  if (theme?.backgroundColor) {
-    rootStyle.background = theme.backgroundColor;
-    rootStyle.padding = "1.25rem";
-    rootStyle.borderRadius = "1.5rem";
-    if (isLightColor(theme.backgroundColor)) {
-      Object.assign(rootStyle, LIGHT_SURFACE, { "--bg-base": theme.backgroundColor });
-    }
-  }
-  if (theme?.headerColor) {
-    const ink = inkFor(theme.headerColor);
-    headerStyle.background = theme.headerColor;
-    headerStyle.borderColor = "transparent";
-    headerStyle["--text"] = ink;
-    headerStyle["--text-muted"] = inkAlpha(ink, 0.78);
-    headerStyle["--text-faint"] = inkAlpha(ink, 0.62);
-    headerStyle["--primary"] = isLightColor(theme.headerColor) ? "#5b3bc0" : "#c4b5fd";
-    headerStyle["--primary-strong"] = isLightColor(theme.headerColor) ? "#4a2ca8" : "#a78bfa";
   }
   const titleStyle = theme?.titleFont
     ? { fontFamily: `'${theme.titleFont}', 'Bricolage Grotesque', system-ui, sans-serif` }
@@ -760,10 +696,7 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
 
   return (
     <div className="grid gap-4" style={rootStyle}>
-      <div
-        className="glass-card p-6"
-        style={Object.keys(headerStyle).length > 0 ? headerStyle : undefined}
-      >
+      <div className="glass-card p-6">
         <p className="kicker">Application</p>
         <h1 className="font-display text-2xl md:text-3xl font-bold mt-2" style={titleStyle}>
           {form.title}
