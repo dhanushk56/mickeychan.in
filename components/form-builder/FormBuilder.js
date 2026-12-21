@@ -360,6 +360,7 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
             scale:
               meta.kind === "scale" ? q.scale || { min: 1, max: 5, minLabel: "", maxLabel: "" } : null,
             rules: defaultRules(newType),
+            noRepeat: meta.kind === "choice" ? Boolean(q.noRepeat) : false,
           };
         })
       )
@@ -1186,21 +1187,47 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                           );
                         })()}
 
+                        {meta.kind === "choice" && question.noRepeat && (
+                          <p className="faint text-xs">
+                            An answer picked here can&apos;t be picked in another question with this on.
+                          </p>
+                        )}
+
                         <div
                           className="flex flex-wrap items-center justify-between gap-2 pt-2"
                           style={{ borderTop: "1px solid var(--glass-edge)" }}
                         >
-                          <label className="flex items-center gap-2 text-sm muted">
-                            <input
-                              type="checkbox"
-                              className="checkbox"
-                              checked={Boolean(question.required)}
-                              onChange={(event) =>
-                                updateQuestion(section.id, question.id, { required: event.target.checked })
-                              }
-                            />
-                            Required
-                          </label>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <label className="flex items-center gap-2 text-sm muted">
+                              <input
+                                type="checkbox"
+                                className="checkbox"
+                                checked={Boolean(question.required)}
+                                onChange={(event) =>
+                                  updateQuestion(section.id, question.id, { required: event.target.checked })
+                                }
+                              />
+                              Required
+                            </label>
+                            {meta.kind === "choice" && (
+                              <label
+                                className="flex items-center gap-2 text-sm muted"
+                                title="An answer picked here can't be picked in another question with this on."
+                              >
+                                <input
+                                  type="checkbox"
+                                  className="checkbox"
+                                  checked={Boolean(question.noRepeat)}
+                                  onChange={(event) =>
+                                    updateQuestion(section.id, question.id, {
+                                      noRepeat: event.target.checked,
+                                    })
+                                  }
+                                />
+                                Block repeated answers
+                              </label>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"

@@ -37,6 +37,30 @@ function toggled(list, label) {
   return array.includes(label) ? array.filter((entry) => entry !== label) : [...array, label];
 }
 
+function pickedLabels(value) {
+  if (Array.isArray(value)) {
+    return value.filter((entry) => typeof entry === "string" && entry.trim());
+  }
+  return typeof value === "string" && value.trim() ? [value] : [];
+}
+
+// Labels already used by an earlier no-repeat question stay out of the options
+// here, so the same answer can't be picked for more than one question.
+function takenLabels(question, visibleAll, responses) {
+  if (!question?.noRepeat || typeMeta(question.type).kind !== "choice") return null;
+  const index = visibleAll.findIndex((entry) => entry.id === question.id);
+  if (index <= 0) return null;
+  const taken = new Set();
+  for (const other of visibleAll.slice(0, index)) {
+    if (other.id === question.id) continue;
+    if (!other.noRepeat || typeMeta(other.type).kind !== "choice") continue;
+    for (const label of pickedLabels(responses[other.id])) {
+      taken.add(label.trim().toLowerCase());
+    }
+  }
+  return taken.size > 0 ? taken : null;
+}
+
 function RankingField({ question, value, onChange }) {
   const labels = question.options.map((option) => option.label);
   const key = labels.join("\u0000");
@@ -301,11 +325,12 @@ function FileField({ question, value, onChange }) {
   );
 }
 
-function QuestionField({ question, value, onChange, error }) {
+function QuestionField({ question, value, onChange, error, blocked }) {
   const setValue = (next) => onChange(question.id, next);
   const meta = typeMeta(question.type);
   const rules = questionRules(question);
   const scale = question.scale || { min: 1, max: 5 };
+  const isBlocked = (label) => Boolean(blocked && blocked.has(String(label).trim().toLowerCase()));
 
   return (
     <div className="glass-card p-5">
@@ -383,18 +408,26 @@ function QuestionField({ question, value, onChange, error }) {
 
         {question.type === "multiple_choice" && (
           <div className="grid gap-2">
-            {question.options.map((option) => (
-              <label key={option.id} className="flex items-center gap-3 text-sm">
-                <input
-                  type="radio"
-                  className="checkbox"
-                  name={question.id}
-                  checked={value === option.label}
-                  onChange={() => setValue(option.label)}
-                />
-                {option.label}
-              </label>
-            ))}
+            {question.options.map((option) => {
+              const off = isBlocked(option.label);
+              return (
+                <label
+                  key={option.id}
+                  className={`flex items-center gap-3 text-sm ${off ? "opacity-50" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    className="checkbox"
+                    name={question.id}
+                    checked={value === option.label}
+                    disabled={off}
+                    onChange={() => setValue(option.label)}
+                  />
+                  {option.label}
+                  {off && <span className="faint text-xs">Already picked</span>}
+                </label>
+              );
+            })}
           </div>
         )}
 
@@ -402,15 +435,21 @@ function QuestionField({ question, value, onChange, error }) {
           <div className="grid gap-2">
             {question.options.map((option) => {
               const checked = Array.isArray(value) && value.includes(option.label);
+              const off = isBlocked(option.label);
               return (
-                <label key={option.id} className="flex items-center gap-3 text-sm">
+                <label
+                  key={option.id}
+                  className={`flex items-center gap-3 text-sm ${off && !checked ? "opacity-50" : ""}`}
+                >
                   <input
                     type="checkbox"
                     className="checkbox"
                     checked={checked}
+                    disabled={off && !checked}
                     onChange={() => setValue(toggled(value, option.label))}
                   />
                   {option.label}
+                  {off && !checked && <span className="faint text-xs">Already picked</span>}
                 </label>
               );
             })}
@@ -424,11 +463,15 @@ function QuestionField({ question, value, onChange, error }) {
             onChange={(event) => setValue(event.target.value)}
           >
             <option value="">Choose…</option>
-            {question.options.map((option) => (
-              <option key={option.id} value={option.label}>
-                {option.label}
-              </option>
-            ))}
+            {question.options.map((option) => {
+              const off = isBlocked(option.label);
+              return (
+                <option key={option.id} value={option.label} disabled={off}>
+                  {option.label}
+                  {off ? " (already picked)" : ""}
+                </option>
+              );
+            })}
           </select>
         )}
 
@@ -597,8 +640,36 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
   const section = sections[activeIndex];
   const isLastSection = activeIndex === sections.length - 1;
 
+  const visibleAll = sections.flatMap((entry) =>
+    visibleQuestions(entry.questions || [], responses, allQuestions)
+  );
+
   function updateResponse(id, value) {
-    setResponses((previous) => ({ ...previous, [id]: value }));
+    setResponses((previous) => {
+      const next = { ...previous, [id]: value };
+      const changed = allQuestions.find((question) => question.id === id);
+      if (!changed?.noRepeat || typeMeta(changed.type).kind !== "choice") return next;
+      const claimed = new Set(pickedLabels(value).map((label) => label.trim().toLowerCase()));
+      if (claimed.size === 0) return next;
+      // Changing an earlier answer frees its old label and clears any later
+      // question that was using the label now picked here.
+      for (const other of allQuestions) {
+        if (other.id === id || !other.noRepeat || typeMeta(other.type).kind !== "choice") continue;
+        const otherValue = next[other.id];
+        if (Array.isArray(otherValue)) {
+          const kept = otherValue.filter(
+            (entry) => !claimed.has(String(entry).trim().toLowerCase())
+          );
+          if (kept.length !== otherValue.length) next[other.id] = kept;
+        } else if (
+          typeof otherValue === "string" &&
+          claimed.has(otherValue.trim().toLowerCase())
+        ) {
+          next[other.id] = "";
+        }
+      }
+      return next;
+    });
     // Clear a message as soon as the answer changes, so it never outlives its cause.
     setErrors((previous) => {
       if (!previous[id]) return previous;
@@ -609,7 +680,7 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
   }
 
   function goNext() {
-    const sectionErrors = validateSection(section, responses, allQuestions);
+    const sectionErrors = validateSection(section, responses, allQuestions, visibleAll);
     if (Object.keys(sectionErrors).length > 0) {
       setErrors(sectionErrors);
       return;
@@ -633,7 +704,7 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
   function handleSubmit() {
     const allErrors = {};
     for (const entry of sections) {
-      Object.assign(allErrors, validateSection(entry, responses, allQuestions));
+      Object.assign(allErrors, validateSection(entry, responses, allQuestions, visibleAll));
     }
     if (Object.keys(allErrors).length > 0) {
       setErrors(allErrors);
@@ -727,6 +798,7 @@ export default function FormRenderer({ form, mode = "fill", onSubmit, submitting
           value={responses[question.id]}
           onChange={updateResponse}
           error={errors[question.id]}
+          blocked={takenLabels(question, visibleAll, responses)}
         />
       ))}
 
