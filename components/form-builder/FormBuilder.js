@@ -1071,6 +1071,28 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                           </div>
                         )}
 
+                        {["text", "email", "url", "number", "choice", "date", "rating", "file"].includes(
+                          meta.kind
+                        ) && (
+                          <label className="field" style={{ maxWidth: "32rem" }}>
+                            <span className="field-label">Custom error message</span>
+                            <input
+                              className="input"
+                              value={rules.errorMessage || ""}
+                              maxLength={500}
+                              placeholder="Shown when an answer breaks a rule"
+                              onChange={(event) =>
+                                updateRules(section.id, question.id, {
+                                  errorMessage: event.target.value,
+                                })
+                              }
+                            />
+                            <span className="faint text-xs">
+                              Leave it empty to use the standard message.
+                            </span>
+                          </label>
+                        )}
+
                         {(() => {
                           const earlier = earlierQuestions(form, question.id);
                           const logic = questionLogic(question);
