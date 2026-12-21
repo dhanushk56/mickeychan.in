@@ -22,6 +22,17 @@ function uid(prefix) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function logicValuesOf(logic) {
+  if (!logic) return [];
+  if (Array.isArray(logic.values)) return logic.values.filter(Boolean);
+  return logic.value ? [logic.value] : [];
+}
+
+function withLogicValues(logic, values) {
+  const next = values.filter((value) => value !== "");
+  return { ...logic, value: next[0] || "", values: next };
+}
+
 function withSection(form, sectionId, fn) {
   return { ...form, sections: form.sections.map((s) => (s.id === sectionId ? fn(s) : s)) };
 }
@@ -94,6 +105,7 @@ function SectionGate({ form, section, onChange }) {
   const logic = questionLogic(section);
   const parent = logic ? earlier.find((entry) => entry.id === logic.questionId) : null;
   const options = (parent?.options || []).filter((option) => option.label);
+  const active = logicValuesOf(logic);
 
   return (
     <div className="grid gap-2">
@@ -106,7 +118,7 @@ function SectionGate({ form, section, onChange }) {
             onChange={(event) =>
               onChange(
                 event.target.value
-                  ? { questionId: event.target.value, operator: "is", value: "" }
+                  ? { questionId: event.target.value, operator: "is", value: "", values: [] }
                   : null
               )
             }
@@ -120,30 +132,46 @@ function SectionGate({ form, section, onChange }) {
           </select>
         </label>
 
-        {logic && (
+        {logic && options.length > 0 && (
+          <div className="field" style={{ minWidth: "12rem" }}>
+            <span className="field-label">Answer (pick one or more)</span>
+            <div className="glass-inset max-h-40 overflow-auto px-2.5 py-2 grid gap-1">
+              {options.map((option) => {
+                const on = active.includes(option.label);
+                return (
+                  <label key={option.id} className="flex items-center gap-2 text-sm muted">
+                    <input
+                      type="checkbox"
+                      className="checkbox"
+                      checked={on}
+                      onChange={() =>
+                        onChange(
+                          withLogicValues(
+                            logic,
+                            on
+                              ? active.filter((value) => value !== option.label)
+                              : [...active, option.label]
+                          )
+                        )
+                      }
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {logic && options.length === 0 && (
           <label className="field" style={{ minWidth: "10rem" }}>
             <span className="field-label">Answer</span>
-            {options.length > 0 ? (
-              <select
-                className="select"
-                value={logic.value}
-                onChange={(event) => onChange({ ...logic, value: event.target.value })}
-              >
-                <option value="">Choose…</option>
-                {options.map((option) => (
-                  <option key={option.id} value={option.label}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                className="input"
-                value={logic.value}
-                placeholder="Answer text"
-                onChange={(event) => onChange({ ...logic, value: event.target.value })}
-              />
-            )}
+            <input
+              className="input"
+              value={logic.value}
+              placeholder="Answer text"
+              onChange={(event) => onChange(withLogicValues(logic, [event.target.value]))}
+            />
           </label>
         )}
       </div>
@@ -1051,6 +1079,8 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                                 .find((entry) => entry.id === logic.questionId)
                             : null;
                           if (earlier.length === 0) return null;
+                          const choices = (parent?.options || []).filter((option) => option.label);
+                          const active = logicValuesOf(logic);
 
                           return (
                             <div className="flex flex-wrap items-end gap-2">
@@ -1066,6 +1096,7 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                                             questionId: event.target.value,
                                             operator: "is",
                                             value: "",
+                                            values: [],
                                           }
                                         : null,
                                     })
@@ -1104,28 +1135,38 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                               {logic &&
                                 logic.operator !== "answered" &&
                                 logic.operator !== "empty" &&
-                                ((parent?.options || []).filter((option) => option.label).length > 0 ? (
-                                  <label className="field" style={{ minWidth: "10rem" }}>
-                                    <span className="field-label">Value</span>
-                                    <select
-                                      className="select"
-                                      value={logic.value}
-                                      onChange={(event) =>
-                                        updateQuestion(section.id, question.id, {
-                                          logic: { ...logic, value: event.target.value },
-                                        })
-                                      }
-                                    >
-                                      <option value="">Choose…</option>
-                                      {parent.options
-                                        .filter((option) => option.label)
-                                        .map((option) => (
-                                          <option key={option.id} value={option.label}>
+                                (choices.length > 0 ? (
+                                  <div className="field" style={{ minWidth: "12rem" }}>
+                                    <span className="field-label">Value (pick one or more)</span>
+                                    <div className="glass-inset max-h-40 overflow-auto px-2.5 py-2 grid gap-1">
+                                      {choices.map((option) => {
+                                        const on = active.includes(option.label);
+                                        return (
+                                          <label
+                                            key={option.id}
+                                            className="flex items-center gap-2 text-sm muted"
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              className="checkbox"
+                                              checked={on}
+                                              onChange={() =>
+                                                updateQuestion(section.id, question.id, {
+                                                  logic: withLogicValues(
+                                                    logic,
+                                                    on
+                                                      ? active.filter((value) => value !== option.label)
+                                                      : [...active, option.label]
+                                                  ),
+                                                })
+                                              }
+                                            />
                                             {option.label}
-                                          </option>
-                                        ))}
-                                    </select>
-                                  </label>
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
                                 ) : (
                                   <label className="field" style={{ minWidth: "10rem" }}>
                                     <span className="field-label">Value</span>
@@ -1135,7 +1176,7 @@ export default function FormBuilder({ initialForm, publicUrl, currentUser, formI
                                       placeholder="Answer text"
                                       onChange={(event) =>
                                         updateQuestion(section.id, question.id, {
-                                          logic: { ...logic, value: event.target.value },
+                                          logic: withLogicValues(logic, [event.target.value]),
                                         })
                                       }
                                     />
